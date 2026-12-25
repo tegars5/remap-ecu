@@ -79,3 +79,7 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Layout lega di 1280×720 hingga 1440×900: Hex tertutup, tabel dan grafik berdampingan, header dan bar bawah satu baris
 - [x] Token, hierarki tombol, tab, pill status, sidebar, dan kartu scalar; `DESIGN.md` diperbarui
 - [x] Unit test, smoke test tata letak, dan media README
+
+## Fase 14: Smoke test melaporkan semua kegagalan (#19)
+- [x] Error di luar skenario menjadi anotasi CI
+- [x] Kegagalan menutup browser hanya menjadi peringatan

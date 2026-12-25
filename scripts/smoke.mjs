@@ -6,18 +6,21 @@ import { parseSRecord, toImage, toSRecord } from '../src/core/hexFormats.ts'
 import { GUIDE_KEY, launch, serve } from './browser.mjs'
 
 mkdirSync('.smoke', { recursive: true })
-const server = await serve(4179, process.argv.includes('--dev'))
-const { url } = server
-const browser = await launch()
-const errors = []
 let failed = 0
-const TIMEOUT = 30000
 const check = (name, ok, info = '') => {
   if (!ok) failed++
   console.log(`${ok ? 'OK   ' : 'GAGAL'} ${name} ${ok ? '' : info}`)
   // Anotasi terbaca di halaman PR tanpa membuka log.
   if (!ok && process.env.GITHUB_ACTIONS) console.log(`::error title=Smoke test::${`${name} ${info}`.slice(0, 500).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`)
 }
+// Tanpa ini Node berhenti dengan exit code 1 tanpa anotasi, sehingga penyebabnya tidak terlihat di CI.
+process.on('unhandledRejection', e => check('error di luar skenario', false, e?.stack ?? String(e)))
+process.on('uncaughtException', e => { check('skrip berhenti', false, e?.stack ?? String(e)); process.exit(1) })
+const server = await serve(4179, process.argv.includes('--dev'))
+const { url } = server
+const browser = await launch()
+const errors = []
+const TIMEOUT = 30000
 /** Tunggu sampai `test` benar; false bila waktunya habis. Kesalahan (misalnya elemen belum ada) dianggap belum benar. */
 async function until(test) {
   for (const end = Date.now() + TIMEOUT; Date.now() < end; await new Promise(r => setTimeout(r, 50))) {
@@ -485,6 +488,8 @@ const worker = async () => {
 }
 await Promise.all(Array.from({ length: Math.max(1, Math.floor(availableParallelism() / 2)) }, worker))
 check('tidak ada error di konsol', errors.length === 0, errors.join('\n'))
-await browser.close()
-await server.close()
+// Semua pemeriksaan sudah selesai; gagal menghapus profil sementara Chrome bukan kegagalan aplikasi.
+for (const part of [browser, server]) {
+  await Promise.resolve().then(() => part.close()).catch(e => console.log(`${process.env.GITHUB_ACTIONS ? '::warning title=Smoke test::' : 'Peringatan: '}gagal menutup: ${e.message}`))
+}
 process.exit(failed ? 1 : 0)
