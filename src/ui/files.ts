@@ -21,8 +21,14 @@ export function pickFile(accept: string): Promise<File | null> {
     const input = document.createElement('input')
     input.type = 'file'
     input.accept = accept
-    input.onchange = () => resolve(input.files?.[0] ?? null)
-    input.oncancel = () => resolve(null)
+    input.hidden = true
+    const done = (file: File | null) => { input.remove(); resolve(file) }
+    input.onchange = () => done(input.files?.[0] ?? null)
+    input.oncancel = () => done(null)
+    // Di luar dokumen, browser boleh membuang elemen ini selagi pemilih file terbuka dan pilihan pengguna hilang.
+    document.body.querySelector('input[data-picker]')?.remove()
+    input.dataset.picker = ''
+    document.body.append(input)
     input.click()
   })
 }

@@ -2,6 +2,10 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: File yang dipilih tidak lagi hilang (#19)
+- Membuka BIN, XDF, referensi, atau CSV kadang tidak bereaksi karena browser membuang elemen pemilih file saat dialognya masih terbuka. Bug ini juga membuat smoke test di CI gagal acak.
+- Error yang lolos dari pemeriksaan smoke test kini dilaporkan sebagai anotasi CI, dan kegagalan menutup Chrome setelah semua uji selesai tidak lagi menggagalkan deploy.
+
 ## 2026-12-26: Perombakan UI/UX (#17)
 - Tabel map dan grafik 3D tampil berdampingan dan langsung terlihat penuh di layar 1280×720 hingga 1440×900. Tinggi baris dan jarak kamera mengikuti ukuran panel.
 - Panel Hex di Editor tertutup secara default. Tingginya bisa diatur dengan mouse atau keyboard, paling besar setengah area editor.
