@@ -83,6 +83,13 @@ const scenarios = {
     // Kolom 4, 6, dan 8 berada di TPS 12, 20, dan 30.
     check('interpolasi horizontal', Math.abs(Number(await cell(5, 6)) - (ends[0] + (ends[1] - ends[0]) * (20 - 12) / (30 - 12))) < 0.006)
 
+    const rough = await cell(5, 6)
+    await page.click('[data-cell="5,6"]')
+    await page.keyboard.type('9')
+    await page.keyboard.press('Enter')
+    await click('Haluskan')
+    check('smoothing meredam lonjakan', Number(await cell(5, 6)) < 8 && Number(await cell(5, 6)) > Number(rough), await cell(5, 6))
+
     const kept = await cell(2, 2)
     await page.click('[data-cell="2,2"]')
     await page.keyboard.type('9.9')

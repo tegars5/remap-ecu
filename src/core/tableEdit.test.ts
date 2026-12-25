@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import { minMax } from './binary.ts'
 import { makeConversion } from './mathExpr.ts'
-import { interpolate, parseTsv, readGrid, stepCells, toTsv, writeCells } from './table.ts'
+import { interpolate, parseTsv, readGrid, smooth, stepCells, toTsv, writeCells } from './table.ts'
 import type { DataBlock, DataFormat } from './types.ts'
 
 const u8: DataFormat = { bits: 8, signed: false, lsbFirst: false, float: false }
@@ -50,4 +50,28 @@ it('minMax aman untuk data sangat besar dan mengabaikan nilai tak valid', () => 
   expect(minMax(big)).toEqual([-5, 299_994])
   expect(minMax(new Set([NaN, 3, Infinity, 1]))).toEqual([1, 3])
   expect(minMax([])).toBeNull()
+})
+
+const full = { r0: 0, c0: 0, r1: 2, c1: 2 }
+it('smoothing meredam lonjakan sesuai kekuatan', () => {
+  const spike = [[1, 1, 1], [1, 5, 1], [1, 1, 1]]
+  const middle = { r0: 1, c0: 1, r1: 1, c1: 1 }
+  expect(smooth(spike, middle, 1)).toEqual([[1]])
+  expect(smooth(spike, middle, 0.5)).toEqual([[3]])
+  expect(smooth(spike, middle, 0)).toEqual([[5]])
+  // Tepi hanya memakai arah yang punya dua tetangga; sudut dipertahankan.
+  expect(smooth(spike, full, 1)).toEqual([[1, 1, 1], [1, 1, 1], [1, 1, 1]])
+  expect(smooth([[7, 1, 3]], { r0: 0, c0: 0, r1: 0, c1: 2 }, 1)).toEqual([[7, 5, 3]])
+  expect(spike[1][1]).toBe(5)
+})
+it('smoothing mempertahankan bidang linear pada axis yang tidak seragam', () => {
+  const xs = [0, 1, 10]
+  const ys = [100, 80, 0]
+  const plane = ys.map(y => xs.map(x => 2 * x + y))
+  smooth(plane, full, 1, xs, ys).forEach((row, r) => row.forEach((v, c) => expect(v).toBeCloseTo(plane[r][c], 9)))
+  expect(smooth(plane, full, 1)[0][1]).not.toBeCloseTo(plane[0][1], 1)
+})
+it('smoothing melewati sel dan tetangga yang tidak bernilai', () => {
+  expect(smooth([[1, NaN, 3], [1, 5, 3], [1, 5, 3]], full, 1)[0][1]).toBeNull()
+  expect(smooth([[1, NaN, 3], [1, 5, 3], [1, 5, 3]], full, 1)[1][1]).toBe(2)
 })

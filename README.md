@@ -52,6 +52,9 @@ Saat Anda membuka BIN sendiri, XDF dan checksum sample dilepas; buka XDF yang co
 
 Di hex viewer, klik byte lalu ketik dua digit hex.
 
+Tombol **Haluskan** meredam lonjakan pada sel terpilih dengan mengikuti jarak axis. Sel di ujung tabel dipertahankan
+ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
+
 ## Data dari perangkat
 
 Web Serial butuh Chrome atau Edge desktop, lewat `localhost` atau HTTPS.
@@ -59,6 +62,7 @@ Web Serial butuh Chrome atau Edge desktop, lewat `localhost` atau HTTPS.
 - **Stream teks**: perangkat mengirim satu baris per sampel, misalnya `rpm=3000,tps=12.5,afr=13.2,ect=85`,
   JSON `{"rpm":3000,"tps":12.5}`, atau CSV dengan baris header.
 - **ELM327**: membaca PID OBD-II standar. Banyak motor memakai protokol pabrikan sehingga tidak menjawab PID ini.
+  PID yang timeout dicoba ulang; jika terus gagal, hanya PID itu yang dilewati.
   AFR hanya tampil jika ECU menyediakan sensor wideband (PID 34).
 
 Kedua mode diuji dengan koneksi tiruan, belum dengan adapter dan motor sungguhan.
@@ -74,4 +78,4 @@ Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom se
 
 ## Dokumen
 
-[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md)
+[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md) · [Changelog](CHANGELOG.md)

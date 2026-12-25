@@ -35,3 +35,10 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Penanganan error dan peringatan perubahan belum disimpan
 - [x] Smoke test di browser sungguhan dan pemeriksaan visual
 - [x] README
+
+## Fase 6: Prioritas menengah (#3)
+- [x] Aturan tracking dan changelog
+- [x] Checksum tanpa salinan array dan CRC berbasis tabel
+- [x] `diffItems` inkremental
+- [x] Map smoothing
+- [x] Retry timeout ELM327

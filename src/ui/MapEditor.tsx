@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { applyOp, axisLabels, axisValues, formatValue, interpolate, readGrid, stepCells, type CellOp } from '../core/table.ts'
+import { applyOp, axisLabels, axisValues, formatValue, interpolate, readGrid, smooth, stepCells, type CellOp } from '../core/table.ts'
 import type { XdfTable } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
 import { CurveChart } from './CurveChart.tsx'
@@ -8,6 +8,7 @@ import { Surface3D } from './Surface3D.tsx'
 import { useTrace } from './useTrace.ts'
 
 const OPS: [CellOp, string][] = [['+', 'Tambah'], ['-', 'Kurangi'], ['*', 'Kali'], ['%', 'Persen (±)'], ['=', 'Isi nilai']]
+const STRENGTHS: [number, string][] = [[0.25, 'Ringan'], [0.5, 'Sedang'], [1, 'Kuat']]
 const VIEWS = { both: 'Keduanya', grid: 'Tabel', chart: 'Grafik' } as const
 
 export function MapEditor({ item }: { item: XdfTable }) {
@@ -16,6 +17,7 @@ export function MapEditor({ item }: { item: XdfTable }) {
   const writeValues = useProject(s => s.writeValues)
   const [op, setOp] = useState<CellOp>('%')
   const [operand, setOperand] = useState('2')
+  const [strength, setStrength] = useState(0.5)
   const [view, setView] = useState<keyof typeof VIEWS>('both')
 
   const grid = useMemo(() => readGrid(bin, item.block, item.conv), [bin, item])
@@ -36,6 +38,8 @@ export function MapEditor({ item }: { item: XdfTable }) {
   }
   const interp = (dir: 'h' | 'v' | 'both') =>
     writeValues(`Interpolasi ${dir}`, item, rect.r0, rect.c0, interpolate(grid, rect, dir, xs, ys))
+  const soften = () =>
+    writeValues('Haluskan', item, rect.r0, rect.c0, smooth(grid, rect, strength, xs, ys))
   const step = (dir: 1 | -1) =>
     writeValues('Langkah', item, rect.r0, rect.c0, stepCells(bin, item.block, item.conv, rect, dir))
 
@@ -57,6 +61,11 @@ export function MapEditor({ item }: { item: XdfTable }) {
         <button className="btn" disabled={ro || w < 3} title="Mengikuti jarak axis X; pilih minimal 3 kolom" onClick={() => interp('h')}>Interpolasi H</button>
         <button className="btn" disabled={ro || h < 3} title="Mengikuti jarak axis Y; pilih minimal 3 baris" onClick={() => interp('v')}>Interpolasi V</button>
         <button className="btn" disabled={ro || w < 2 || h < 2 || w * h < 6} title="Bilinear dari empat sudut pilihan, mengikuti jarak axis" onClick={() => interp('both')}>Interpolasi 2D</button>
+        <span className="h-5 border-l border-line" />
+        <button className="btn" disabled={ro} title="Haluskan sel terpilih terhadap tetangganya, mengikuti jarak axis. Tekan lagi untuk hasil lebih halus." onClick={soften}>Haluskan</button>
+        <select className="field" aria-label="Kekuatan smoothing" value={strength} disabled={ro} onChange={e => setStrength(Number(e.target.value))}>
+          {STRENGTHS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select>
         <span className="num text-xs text-dim">{h}×{w} sel</span>
         {trace && <span className="num text-xs text-accent">Aktif: {formatValue(trace.point.z, item.decimals)} {item.units}</span>}
         {!available && <span className="text-xs text-dim">Tracing tidak tersedia: axis tabel tidak dikenali</span>}

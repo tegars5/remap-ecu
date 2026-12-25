@@ -28,3 +28,8 @@ Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`,
 7. Sumber data baru mengimplementasikan `DataSource`; algoritma checksum baru ditambahkan ke `CHECKSUMS`.
 8. Fitur inti baru wajib punya unit test. Test dan build harus hijau sebelum commit.
 9. Warna dan gaya mengikuti `DESIGN.md`.
+
+## Alur kerja & tracking
+1. Sebelum mulai fitur atau perbaikan baru, buat GitHub Issue lewat GitHub MCP dan catat itemnya di `TASKS.md` dengan status `- [ ]`.
+2. Selalu kerjakan di branch baru: `feat/...` atau `fix/...`.
+3. Setelah selesai dan semua test serta build lulus: centang `- [x]` di `TASKS.md`, catat ringkasannya di `CHANGELOG.md`, lalu push dan buat Pull Request ke `main` dengan deskripsi lengkap serta `Closes #<nomor-issue>`.
