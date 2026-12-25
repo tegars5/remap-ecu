@@ -2,6 +2,9 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Smoke test stabil di CI (#15)
+- Smoke test tidak lagi gagal acak di mesin kecil, yang sebelumnya membuat deploy live demo terlewati. Jumlah skenario yang berjalan bersamaan mengikuti jumlah inti CPU, dan pemeriksaan menunggu hasilnya muncul alih-alih memakai jeda tetap.
+
 ## 2026-12-26: Live demo dan portofolio (#13)
 - Live demo di GitHub Pages, diterbitkan otomatis dari `main` setelah unit test, build, dan smoke test lulus.
 - Smoke test berjalan di CI dan menguji build di sub-path yang sama dengan GitHub Pages.
