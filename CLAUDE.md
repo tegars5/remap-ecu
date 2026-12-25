@@ -6,6 +6,7 @@
 - `npm run build`: type-check lalu build produksi
 - `npm run samples`: buat ulang `public/samples/*` dari `src/sample/buildSample.ts`
 - `npm run smoke`: uji browser (butuh Chrome/Edge, jalankan `npm run build` dulu)
+- `npm run media`: buat ulang GIF dan screenshot README (jalankan `npm run build` dulu)
 
 ## Arsitektur
 ```
@@ -14,7 +15,7 @@ src/rt/        real-time: simulator, protocol serial, source, log CSV, playback,
 src/sample/    generator sample project (deterministik)
 src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback), session.ts + sessionDb.ts (simpan otomatis), builder.ts (dialog definisi)
 src/ui/        komponen React
-scripts/       generator sample dan smoke test
+scripts/       generator sample, smoke test, dan pembuat media README
 ```
 Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`, `ui`, atau React.
 

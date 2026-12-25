@@ -2,6 +2,14 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Live demo dan portofolio (#13)
+- Live demo di GitHub Pages, diterbitkan otomatis dari `main` setelah unit test, build, dan smoke test lulus.
+- Smoke test berjalan di CI dan menguji build di sub-path yang sama dengan GitHub Pages.
+- Panduan singkat untuk pengunjung baru, bisa dibuka lagi lewat tombol **Panduan**.
+- README utama berbahasa Inggris dengan GIF dan screenshot; versi Indonesia pindah ke `README.id.md`. Medianya dibuat ulang dengan `npm run media`.
+- Lisensi MIT.
+- Dialog kini memfokuskan kolom utamanya saat dibuka.
+
 ## 2026-12-26: XDF builder (#11)
 - Hex viewer: pilih rentang byte dengan drag, Shift+klik, atau Shift+panah, lalu **Buat Parameter dari Pilihan**. Ukuran data, urutan byte, dan dimensi ditebak dari isinya.
 - Tambah, ubah, dan hapus definisi tabel, scalar, dan flag dengan preview nilai dari BIN. Tanpa XDF, parameter pertama membuat XDF baru.

@@ -1,7 +1,13 @@
 # Remap ECU Motor
 
+[![CI](https://github.com/tegars5/remap-ecu/actions/workflows/ci.yml/badge.svg)](https://github.com/tegars5/remap-ecu/actions/workflows/ci.yml)
+
+**[Live demo](https://tegars5.github.io/remap-ecu/)** · [English](README.md)
+
 Aplikasi web lokal bergaya TunerPro RT untuk membaca, mengedit, membandingkan, dan menganalisis file binary ECU motor.
 Semua data diproses di browser; tidak ada file yang dikirim ke server.
+
+![Edit fuel map, tracing simulator, dashboard, koreksi AFR, dan pembuatan parameter dari byte](docs/media/demo.gif)
 
 > **Peringatan:** sample project adalah ECU fiktif. Jangan flash ke motor. Untuk ECU sungguhan, simpan dump asli
 > dan verifikasi hasil remap di dyno dengan wideband AFR. Aplikasi ini tidak melakukan flashing.
@@ -24,6 +30,7 @@ Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample pro
 | `npm run preview` | Jalankan hasil build |
 | `npm run smoke` | Uji alur utama di Chrome/Edge headless (jalankan build dulu) |
 | `npm run samples` | Buat ulang file di `public/samples/` |
+| `npm run media` | Buat ulang GIF dan screenshot README (jalankan build dulu) |
 
 ## Coba dalam dua menit
 
@@ -125,3 +132,5 @@ Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom se
 ## Dokumen
 
 [PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md) · [Changelog](CHANGELOG.md)
+
+Lisensi: [MIT](LICENSE)

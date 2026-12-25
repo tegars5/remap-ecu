@@ -64,3 +64,9 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Editor definisi tabel, scalar, dan flag dengan preview dari BIN
 - [x] Serializer XDF, tombol Ekspor XDF, undo, dan sesi otomatis
 - [x] Unit test round-trip dan smoke test
+
+## Fase 11: Live demo dan portofolio (#13)
+- [x] Panduan singkat saat pertama dibuka
+- [x] Smoke test di CI dan deploy otomatis ke GitHub Pages
+- [x] README Inggris dan Indonesia dengan GIF dan screenshot
+- [x] Lisensi MIT
