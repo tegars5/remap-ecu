@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { isDirty, useProject, type Tab } from '../store/project.ts'
+import { useProject, type Tab } from '../store/project.ts'
 import { hasUnsavedLog, useRt } from '../store/rt.ts'
 import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
@@ -10,7 +10,7 @@ import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
 import { Toolbar } from './Toolbar.tsx'
-import { loadSampleProject } from './sample.ts'
+import { hasUnsavedEdits, startSession } from './session.ts'
 
 const TABS: [Tab, string][] = [
   ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'], ['dashboard', 'Dashboard'],
@@ -35,7 +35,7 @@ function ToastView() {
   )
 }
 
-let sampleRequested = false
+let started = false
 
 export function App() {
   const tab = useProject(s => s.tab)
@@ -43,10 +43,10 @@ export function App() {
   const selectedId = useProject(s => s.selectedId)
 
   useEffect(() => {
-    // StrictMode menjalankan efek dua kali; sample cukup dimuat sekali.
-    if (!sampleRequested) {
-      sampleRequested = true
-      void loadSampleProject()
+    // StrictMode menjalankan efek dua kali; sesi cukup dimulai sekali.
+    if (!started) {
+      started = true
+      void startSession()
     }
     const onKey = (e: KeyboardEvent) => {
       if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input, select, textarea')) return
@@ -54,7 +54,7 @@ export function App() {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); useProject.getState().undo() }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); useProject.getState().redo() }
     }
-    const onLeave = (e: BeforeUnloadEvent) => { if (isDirty(useProject.getState()) || hasUnsavedLog(useRt.getState())) e.preventDefault() }
+    const onLeave = (e: BeforeUnloadEvent) => { if (hasUnsavedEdits() || hasUnsavedLog(useRt.getState())) e.preventDefault() }
     window.addEventListener('keydown', onKey)
     window.addEventListener('beforeunload', onLeave)
     return () => {

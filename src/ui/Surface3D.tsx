@@ -1,30 +1,57 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Rect } from '../core/table.ts'
 import type { XdfTable } from '../core/types.ts'
 import { SEQUENTIAL } from './colors.ts'
+import { livePoints, positions, selectionPoints, type Point3, type Points } from './surfaceData.ts'
 
 type Plotly = typeof import('plotly.js-gl3d-dist-min').default
-
-export interface Point3 { x: number; y: number; z: number }
 
 interface Props { item: XdfTable; grid: number[][]; xs: number[]; ys: number[]; rect: Rect; live: Point3 | null }
 
 const COLORS = SEQUENTIAL.map((c, i) => [i / (SEQUENTIAL.length - 1), `rgb(${c.join(',')})`])
-const monotonic = (v: number[]) => v.every((x, i) => i === 0 || x > v[i - 1]) || v.every((x, i) => i === 0 || x < v[i - 1])
 const title = (label: string, units: string) => ({ text: units && units !== label ? `${label} (${units})` : label })
+
+/** Plotly menghitung ulang surface pada setiap `restyle` (sekitar 40 ms untuk 16×16), jadi pembaruan perlu diberi jeda. */
+const OVERLAY_GAP_MS = 120
 
 export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const [plotly, setPlotly] = useState<Plotly | null>(null)
   const [error, setError] = useState('')
 
-  const latestLive = useRef(live)
-  latestLive.current = live
-  const pending = useRef(false)
+  const px = useMemo(() => positions(xs), [xs])
+  const py = useMemo(() => positions(ys), [ys])
+  const latest = useRef({ live, rect, px, py, grid })
+  latest.current = { live, rect, px, py, grid }
+  /** Pilihan dan titik live yang sedang tergambar. */
+  const painted = useRef<{ rect: Rect; live: Point3 | null }>({ rect, live: null })
   /** Plot sudah digambar dan belum di-purge. */
   const drawn = useRef(false)
-  /** Titik live sedang tampil. */
-  const shown = useRef(false)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const frame = useRef(0)
+  const lastPaint = useRef(-OVERLAY_GAP_MS)
+
+  /** Gambar ulang penanda pilihan dan titik live saja: segera di frame berikutnya, lalu paling cepat tiap OVERLAY_GAP_MS. */
+  const updateOverlay = () => {
+    if (timer.current !== undefined || frame.current) return
+    const paint = () => {
+      frame.current = 0
+      const el = box.current
+      const now = latest.current
+      if (!plotly || !el || !drawn.current) return
+      const traces: number[] = []
+      const points: Points[] = []
+      if (painted.current.rect !== now.rect) { traces.push(1); points.push(selectionPoints(now.rect, now.px, now.py, now.grid)) }
+      if (painted.current.live !== now.live) { traces.push(2); points.push(livePoints(now.live)) }
+      if (!traces.length) return
+      painted.current = { rect: now.rect, live: now.live }
+      void plotly.restyle(el, { x: points.map(p => p.x), y: points.map(p => p.y), z: points.map(p => p.z) }, traces)
+      lastPaint.current = performance.now()
+    }
+    const wait = lastPaint.current + OVERLAY_GAP_MS - performance.now()
+    if (wait <= 0) frame.current = requestAnimationFrame(paint)
+    else timer.current = setTimeout(() => { timer.current = undefined; frame.current = requestAnimationFrame(paint) }, wait)
+  }
 
   useEffect(() => {
     let active = true
@@ -39,19 +66,23 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
     if (!plotly || !el) return
     const ro = new ResizeObserver(() => { if (el.clientWidth && drawn.current) plotly.Plots.resize(el) })
     ro.observe(el)
-    return () => { ro.disconnect(); drawn.current = false; plotly.purge(el) }
+    return () => {
+      ro.disconnect()
+      clearTimeout(timer.current)
+      timer.current = undefined
+      cancelAnimationFrame(frame.current)
+      frame.current = 0
+      drawn.current = false
+      plotly.purge(el)
+    }
   }, [plotly])
 
   useEffect(() => {
     const el = box.current
     if (!plotly || !el) return
-    // Axis yang tidak monoton akan melipat surface, jadi pakai indeks.
-    const px = monotonic(xs) ? xs : xs.map((_, i) => i)
-    const py = monotonic(ys) ? ys : ys.map((_, i) => i)
-    const picked: Point3[] = []
-    for (let r = rect.r0; r <= rect.r1; r++) {
-      for (let c = rect.c0; c <= rect.c1; c++) picked.push({ x: px[c], y: py[r], z: grid[r][c] })
-    }
+    // Dibaca dari ref: perubahan pilihan dan titik live ditangani updateOverlay tanpa menggambar ulang surface.
+    const now = latest.current
+    painted.current = { rect: now.rect, live: now.live }
     const axis = { color: '#9aa5b1', gridcolor: '#2c343d', zerolinecolor: '#2c343d', showspikes: false }
     const hover = `${item.x.label}: %{x}<br>${item.y.label}: %{y}<br>${item.units || 'Nilai'}: %{z:.${item.decimals}f}<extra></extra>`
     plotly.react(el, [
@@ -61,10 +92,10 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
         lighting: { ambient: 0.85, diffuse: 0.3, specular: 0.05 },
       },
       {
-        type: 'scatter3d', mode: 'markers', x: picked.map(p => p.x), y: picked.map(p => p.y), z: picked.map(p => p.z),
+        type: 'scatter3d', mode: 'markers', ...selectionPoints(now.rect, px, py, grid),
         marker: { size: 3, color: '#ffffff' }, hoverinfo: 'skip', name: 'Pilihan',
       },
-      { type: 'scatter3d', mode: 'markers', x: [], y: [], z: [], marker: { size: 7, color: '#f08c2e' }, hoverinfo: 'skip', name: 'Live' },
+      { type: 'scatter3d', mode: 'markers', ...livePoints(now.live), marker: { size: 7, color: '#f08c2e' }, hoverinfo: 'skip', name: 'Live' },
     ], {
       uirevision: item.id, paper_bgcolor: '#14181d', margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: false,
       font: { color: '#9aa5b1', size: 11 },
@@ -75,24 +106,10 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
         aspectmode: 'manual', aspectratio: { x: 1.1, y: 1.1, z: 0.7 },
         camera: { eye: { x: -1.9, y: -1.9, z: 1.15 }, center: { x: 0, y: 0, z: -0.12 } },
       },
-    }, { displaylogo: false, displayModeBar: false }).then(() => { if (el.isConnected) drawn.current = true }, () => setError('Grafik 3D membutuhkan WebGL.'))
-    shown.current = false
-  }, [plotly, item, grid, xs, ys, rect])
+    }, { displaylogo: false, displayModeBar: false }).then(() => { if (el.isConnected) { drawn.current = true; updateOverlay() } }, () => setError('Grafik 3D membutuhkan WebGL.'))
+  }, [plotly, item, grid, px, py])
 
-  useEffect(() => {
-    const el = box.current
-    if (!plotly || !el || !drawn.current || (!live && !shown.current)) return
-    // Plotly menggambar ulang seluruh scene, jadi cukup sekitar 8 kali per detik.
-    if (pending.current) return
-    pending.current = true
-    setTimeout(() => {
-      pending.current = false
-      if (!drawn.current) return
-      const p = latestLive.current
-      shown.current = !!p
-      void plotly.restyle(el, { x: [p ? [p.x] : []], y: [p ? [p.y] : []], z: [p ? [p.z] : []] }, [2])
-    }, 120)
-  }, [plotly, live, item, grid, rect])
+  useEffect(updateOverlay, [plotly, rect, live])
 
   return (
     <div className="relative h-full min-h-0 w-full bg-panel" data-testid="surface">

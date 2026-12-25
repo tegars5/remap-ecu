@@ -12,7 +12,7 @@
 src/core/      logika murni: binary, mathExpr, xdf, table, checksum, compare
 src/rt/        real-time: simulator, protocol serial, source, log CSV, playback, tracing
 src/sample/    generator sample project (deterministik)
-src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback)
+src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback), session.ts + sessionDb.ts (simpan otomatis)
 src/ui/        komponen React
 scripts/       generator sample dan smoke test
 ```
@@ -28,6 +28,7 @@ Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`,
 7. Sumber data baru mengimplementasikan `DataSource`; algoritma checksum baru ditambahkan ke `CHECKSUMS`.
 8. Fitur inti baru wajib punya unit test. Test dan build harus hijau sebelum commit.
 9. Warna dan gaya mengikuti `DESIGN.md`.
+10. State project yang harus bertahan setelah reload ditambahkan ke `SESSION_KEYS`; nilainya harus bisa di-clone (tanpa fungsi).
 
 ## Alur kerja & tracking
 1. Sebelum mulai fitur atau perbaikan baru, buat GitHub Issue lewat GitHub MCP dan catat itemnya di `TASKS.md` dengan status `- [ ]`.

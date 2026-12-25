@@ -79,7 +79,7 @@ const scenarios = {
     await click('Terapkan')
     check('operasi % pada pilihan', Math.abs(Number(await cell(5, 6)) - v * 1.02) < 0.005)
     const ends = [Number(await cell(5, 4)), Number(await cell(5, 8))]
-    await click('Interpolasi H')
+    await page.click('[aria-label="Interpolasi H"]')
     // Kolom 4, 6, dan 8 berada di TPS 12, 20, dan 30.
     check('interpolasi horizontal', Math.abs(Number(await cell(5, 6)) - (ends[0] + (ends[1] - ends[0]) * (20 - 12) / (30 - 12))) < 0.006)
 
@@ -133,6 +133,8 @@ const scenarios = {
     check('sel tracing berpindah mengikuti mesin', seen.size >= 3, [...seen].join(' '))
     check('simulator mengirim RPM', (await rpm()) > 600)
     await shot('tracing')
+    const line = await page.evaluate(() => ['Tambah', 'Grafik'].map(n => [...document.querySelectorAll('main button')].find(b => b.ariaLabel === n || b.textContent === n).offsetTop))
+    check('toolbar tabel tetap satu baris saat tracing', line[0] === line[1], line.join(' '))
     await click('Dashboard', '[role=tablist]')
     await wait(1500)
     await shot('dashboard-live')
@@ -155,6 +157,58 @@ const scenarios = {
     await shot('dashboard-log')
     await click('Editor', '[role=tablist]')
     check('tracing mengikuti log', !!(await page.$('[data-trace="main"]')))
+  },
+  async session({ page, click, cell, body, wait }) {
+    const saved = p => p.waitForFunction(() => document.querySelector('[data-testid="session-status"]')?.textContent === 'Sesi tersimpan')
+    const type = async (p, at, text) => {
+      await p.click(`[data-cell="${at}"]`)
+      await p.keyboard.type(text)
+      await p.keyboard.press('Enter')
+      await wait(50)
+      await saved(p)
+    }
+    let asked = 0
+    page.on('dialog', d => { asked++; void d.accept() })
+    await saved(page)
+    await type(page, '2,2', '4.2')
+    await click('Checksum', '[role=tablist]')
+    await page.select('section select', 'crc16-ccitt')
+    await wait(50)
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-cell="2,2"]')
+    check('editan pulih setelah halaman dimuat ulang', (await cell(2, 2)) === '4.200', await cell(2, 2))
+    check('sesi tersimpan tidak memicu peringatan keluar', asked === 0)
+    await click('Checksum', '[role=tablist]')
+    check('konfigurasi checksum pulih', (await page.$eval('section select', e => e.value)) === 'crc16-ccitt')
+    await click('Editor', '[role=tablist]')
+
+    // Tab kedua menulis terakhir, lalu tab pertama hanya mengganti pilihan parameter.
+    const other = await page.browserContext().newPage()
+    await other.setViewport({ width: 1440, height: 900 })
+    await other.goto(url)
+    await other.waitForSelector('[data-cell="2,2"]')
+    await saved(other)
+    await type(other, '2,2', '6')
+    await other.close()
+    await page.bringToFront()
+    await click('AFR Target', 'nav')
+    await wait(50)
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-cell="2,2"]')
+    await click('Fuel Map', 'nav')
+    await wait(100)
+    check('sesi dua tab tidak tercampur', (await cell(2, 2)) === '4.200', await cell(2, 2))
+
+    await click('Reset sesi')
+    await page.waitForFunction(() => document.querySelector('[data-cell="2,2"]')?.textContent !== '4.200')
+    check('reset meminta konfirmasi dan kembali ke sample', asked === 1 && (await body()).includes('Checksum: valid'))
+    await wait(50)
+    await saved(page)
+    await page.reload()
+    await page.waitForSelector('[data-cell="2,2"]')
+    check('sesi lama tidak muncul lagi setelah reset', (await cell(2, 2)) !== '4.200' && !(await body()).includes('(diubah)'))
   },
   async files({ page, click, cell, body, wait }) {
     const out = resolve('.smoke/demo-stock-edit.bin')

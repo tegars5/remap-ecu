@@ -3,7 +3,7 @@ import type { XdfTable } from '../core/types.ts'
 import { bilinear, makeTracer } from '../rt/tracing.ts'
 import { recentSamples, useRt } from '../store/rt.ts'
 import type { TraceCells } from './MapGrid.tsx'
-import type { Point3 } from './Surface3D.tsx'
+import type { Point3 } from './surfaceData.ts'
 
 export interface Trace { cells: TraceCells; point: Point3; row: number; col: number }
 

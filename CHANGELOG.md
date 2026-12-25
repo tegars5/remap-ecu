@@ -2,6 +2,13 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Sesi otomatis, struktur grid, dan grafik 3D (#5)
+- BIN yang diedit, referensi, XDF, dan pengaturan checksum tersimpan otomatis di IndexedDB dan pulih setelah reload. **Reset sesi** menghapusnya dan memulai dari sample.
+- Peringatan saat menutup halaman hanya muncul jika editan belum tersimpan di sesi, atau ada rekaman yang belum diekspor.
+- `MapGrid` dipecah menjadi `useGridSelection`, `useGridClipboard`, dan `useCellEditor`; aksi tabel pindah ke `useMapActions`.
+- Ketikan yang belum disimpan tidak lagi masuk ke sel lain bila pilihan berubah dari hex viewer.
+- Surface 3D: pilihan dan titik live diperbarui bersama tanpa `plotly.react`, dengan jeda 120 ms. Beban CPU saat drag turun sekitar separuh.
+
 ## 2026-12-26: Prioritas menengah (#3)
 - Checksum dihitung langsung dari BIN dengan CRC berbasis tabel: 4 MB dari sekitar 550 ms menjadi 11–22 ms.
 - Compare hanya menghitung ulang item yang byte-nya berubah: 1.500 tabel dari sekitar 210 ms menjadi 6 ms.

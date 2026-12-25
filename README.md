@@ -38,6 +38,13 @@ Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample pro
 
 Saat Anda membuka BIN sendiri, XDF dan checksum sample dilepas; buka XDF yang cocok setelahnya.
 
+## Sesi otomatis
+
+BIN yang sedang diedit, BIN referensi, XDF, dan pengaturan checksum disimpan otomatis di browser ini (IndexedDB) dan
+pulih saat halaman dibuka lagi. Riwayat undo dan rekaman log tidak ikut disimpan. Jika aplikasi dibuka di dua tab, tab yang
+terakhir menyimpan yang dipulihkan. **Reset sesi** menghapusnya dan memulai ulang dari sample; pakai ini di komputer bersama.
+Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
+
 ## Pintasan di tabel
 
 | Tombol | Aksi |
