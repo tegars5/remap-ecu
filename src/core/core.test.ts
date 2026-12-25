@@ -92,7 +92,7 @@ describe('table', () => {
 describe('checksum', () => {
   const ascii = new TextEncoder().encode('123456789')
   it.each([['crc16-ccitt', 0x29b1], ['crc16-xmodem', 0x31c3], ['crc32', 0xcbf43926], ['sum8', 0xdd], ['sum16', 477]])(
-    'nilai acuan %s', (id, want) => expect(CHECKSUMS.find(c => c.id === id)!.compute(ascii, false)).toBe(want))
+    'nilai acuan %s', (id, want) => expect(CHECKSUMS.find(c => c.id === id)!.compute([ascii], false)).toBe(want))
   it.each(CHECKSUMS.map(c => c.id))('%s: koreksi membuat checksum valid, di dalam dan di luar region', algorithm => {
     const bin = Uint8Array.from({ length: 64 }, (_, i) => (i * 37) & 0xff)
     for (const store of [0, 8, 28, 40]) {
@@ -101,6 +101,35 @@ describe('checksum', () => {
       expect(verifyChecksum(fixed, def).valid).toBe(true)
       fixed[20] ^= 1
       expect(verifyChecksum(fixed, def).valid).toBe(false)
+    }
+  })
+  it('hasil sama dengan perhitungan bit demi bit pada salinan, untuk semua posisi simpan dan kedua urutan byte', () => {
+    const bin = Uint8Array.from({ length: 80 }, (_, i) => (i * 167 + 13) & 0xff)
+    const crc = (d: number[], init: number) => d.reduce((acc, b) => {
+      let c = acc ^ (b << 8)
+      for (let i = 0; i < 8; i++) c = (c & 0x8000 ? (c << 1) ^ 0x1021 : c << 1) & 0xffff
+      return c
+    }, init)
+    const total = (d: number[]) => d.reduce((a, b) => a + b, 0)
+    const naive: Record<string, (d: number[], le: boolean) => number> = {
+      sum8: d => total(d) & 0xff, twos8: d => -total(d) & 0xff, xor8: d => d.reduce((a, b) => a ^ b, 0),
+      sum16: d => total(d) & 0xffff, sum32: total,
+      wordsum16: (d, le) => d.reduce((a, b, i) => (a + ((i % 2 === 0) === le ? b : b << 8)) & 0xffff, 0),
+      'crc16-ccitt': d => crc(d, 0xffff), 'crc16-xmodem': d => crc(d, 0),
+      crc32: d => (d.reduce((acc, b) => {
+        let c = acc ^ b
+        for (let i = 0; i < 8; i++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1
+        return c
+      }, 0xffffffff) ^ 0xffffffff) >>> 0,
+    }
+    for (const { id, bits } of CHECKSUMS) {
+      for (const lsbFirst of [true, false]) {
+        for (let store = 0; store <= 76; store++) {
+          const def: ChecksumDef = { title: '', algorithm: id, start: 5, end: 60, store, lsbFirst }
+          const data = [...bin].filter((_, i) => i >= 5 && i <= 60 && !(i >= store && i < store + bits / 8))
+          expect(verifyChecksum(bin, def).computed, `${id} @${store}`).toBe(naive[id](data, lsbFirst))
+        }
+      }
     }
   })
   it('menolak region di luar file dan algoritma kosong', () => {

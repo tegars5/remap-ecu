@@ -1,19 +1,17 @@
 import { useMemo, useState } from 'react'
-import { diffItems } from '../core/compare.ts'
 import type { XdfItem } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
+import { useItemDiffs } from './useItemDiffs.ts'
 
 const KIND = { table: 'TBL', scalar: 'VAL', flag: 'FLG' } as const
 
 export function ParamList() {
   const def = useProject(s => s.def)
-  const bin = useProject(s => s.bin)
-  const ref = useProject(s => s.ref)
   const selectedId = useProject(s => s.selectedId)
   const [query, setQuery] = useState('')
 
-  const changed = useMemo(
-    () => new Set(def && bin && ref ? diffItems(def, bin, ref).map(d => d.item.id) : []), [def, bin, ref])
+  const diffs = useItemDiffs()
+  const changed = useMemo(() => new Set(diffs.map(d => d.item.id)), [diffs])
   const groups = useMemo(() => {
     const out = new Map<string, XdfItem[]>()
     const q = query.trim().toLowerCase()
