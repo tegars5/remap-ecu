@@ -5,22 +5,24 @@ import type {
   ChecksumDef, DataBlock, DataFormat, XdfAxis, XdfDefinition, XdfItem, XdfScalar, XdfTable,
 } from './types.ts'
 
-const FLAG_SIGNED = 0x01
-const FLAG_LSB_FIRST = 0x02
-const FLAG_COLUMN_MAJOR = 0x04
-const FLAG_FLOAT = 0x10000
+export const FLAG_SIGNED = 0x01
+export const FLAG_LSB_FIRST = 0x02
+export const FLAG_COLUMN_MAJOR = 0x04
+export const FLAG_FLOAT = 0x10000
 
-function num(s: string | null | undefined): number | undefined {
+export function num(s: string | null | undefined): number | undefined {
   if (s == null || s.trim() === '') return undefined
   const t = s.trim()
   const n = /^-0x/i.test(t) ? -Number(t.slice(1)) : Number(t)
   return Number.isFinite(n) ? n : undefined
 }
 
-const children = (el: Element, tag: string) =>
+export const children = (el: Element, tag: string) =>
   [...el.children].filter(c => c.tagName.toUpperCase() === tag.toUpperCase())
-const child = (el: Element, tag: string): Element | undefined => children(el, tag)[0]
-const text = (el: Element, tag: string) => child(el, tag)?.textContent?.trim() ?? ''
+export const child = (el: Element, tag: string): Element | undefined => children(el, tag)[0]
+export const text = (el: Element, tag: string) => child(el, tag)?.textContent?.trim() ?? ''
+
+export const MAX_CELLS = 65536
 
 interface Context {
   offset: number
@@ -43,11 +45,13 @@ function parseBlock(owner: Element, ctx: Context, count?: number): DataBlock | u
   }
   const rows = count === undefined ? num(e.getAttribute('mmedrowcount')) || 1 : 1
   const cols = count === undefined ? num(e.getAttribute('mmedcolcount')) || 1 : count
-  if (rows * cols > 65536) throw new Error(`dimensi ${rows}x${cols} terlalu besar`)
+  if (rows * cols > MAX_CELLS) throw new Error(`dimensi ${rows}x${cols} terlalu besar`)
   const size = bits / 8
   const columnMajor = count === undefined && ((flags ?? 0) & FLAG_COLUMN_MAJOR) !== 0
-  const minor = (num(e.getAttribute('mmedminorstridebits')) ?? 0) / 8 || size
-  const major = (num(e.getAttribute('mmedmajorstridebits')) ?? 0) / 8 || minor * (columnMajor ? rows : cols)
+  const majorBits = num(e.getAttribute('mmedmajorstridebits')) ?? 0
+  // Pada axis, TunerPro menulis jarak antartitik sebagai major stride.
+  const minor = (num(e.getAttribute('mmedminorstridebits')) || (count !== undefined && majorBits > 0 ? majorBits : 0)) / 8 || size
+  const major = majorBits / 8 || minor * (columnMajor ? rows : cols)
   if (!Number.isInteger(minor) || !Number.isInteger(major)) throw new Error('stride bukan kelipatan byte')
   return {
     address: address + ctx.offset, format, rows, cols,
@@ -96,7 +100,20 @@ const MAX_LINK_DEPTH = 50
 const decimalsOf = (el: Element, ctx: Context) =>
   Math.min(8, Math.max(0, num(text(el, 'decimalpl')) ?? ctx.defaults.decimals))
 
-export function parseXdf(xml: string): XdfDefinition {
+export const parseXdf = (xml: string): XdfDefinition => readXdf(xml).def
+
+export interface XdfDocument {
+  def: XdfDefinition
+  doc: XMLDocument
+  /** Elemen asal tiap item menurut ID-nya. */
+  elements: Map<string, Element>
+  /** Elemen asal tiap checksum, seurutan dengan `def.checksums`. */
+  checksumElements: Element[]
+  /** Ditambahkan ke alamat XDF untuk mendapat offset file. */
+  offset: number
+}
+
+export function readXdf(xml: string): XdfDocument {
   const doc = new DOMParser().parseFromString(xml, 'text/xml')
   const root = doc.documentElement
   if (doc.getElementsByTagName('parsererror').length > 0) throw new Error('File XDF bukan XML yang valid')
@@ -124,14 +141,14 @@ export function parseXdf(xml: string): XdfDefinition {
   }
 
   const items: XdfItem[] = []
-  const usedIds = new Set<string>()
+  const itemElements = new Map<string, Element>()
   const links: { axis: XdfAxis; target: string }[] = []
   const maths: { item: XdfTable | XdfScalar; el: Element }[] = []
   const axisMaths: { axis: XdfAxis; el: Element }[] = []
   const common = (el: Element, index: number) => {
     let id = el.getAttribute('uniqueid') ?? `item-${index}`
-    if (usedIds.has(id)) id = `${id}#${index}`
-    usedIds.add(id)
+    if (itemElements.has(id)) id = `${id}#${index}`
+    itemElements.set(id, el)
     return {
       id,
       title: text(el, 'title') || `Tanpa judul (${id})`,
@@ -238,6 +255,7 @@ export function parseXdf(xml: string): XdfDefinition {
       depths.set(item, depth)
     } catch (e) {
       item.readOnlyReason = `${(e as Error).message} (nilai raw ditampilkan)`
+      item.rawOnly = true
       depths.set(item, NaN)
     }
     return depths.get(item)
@@ -251,6 +269,7 @@ export function parseXdf(xml: string): XdfDefinition {
     try {
       axis.conv = build(el, axis.block!, true).conv
     } catch (e) {
+      axis.rawOnly = true
       warnings.push(`Axis "${axis.label}": ${(e as Error).message} (nilai raw ditampilkan)`)
     }
   }
@@ -272,6 +291,7 @@ export function parseXdf(xml: string): XdfDefinition {
   }
 
   const checksums: ChecksumDef[] = []
+  const checksumElements: Element[] = []
   for (const el of children(root, 'XDFCHECKSUM')) {
     const region = child(el, 'REGION') ?? el
     const start = num(text(region, 'datastart'))
@@ -281,19 +301,22 @@ export function parseXdf(xml: string): XdfDefinition {
       warnings.push(`Checksum "${text(el, 'title')}" dilewati: region tidak lengkap`)
       continue
     }
-    // `remapalgorithm` adalah ekstensi aplikasi ini; XDF biasa menunjuk plugin DLL yang tidak bisa dijalankan.
+    // `remapalgorithm` dan `remaplsbfirst` adalah ekstensi aplikasi ini; XDF biasa menunjuk plugin DLL yang tidak bisa dijalankan.
     const algorithm = text(region, 'remapalgorithm')
+    const lsbFirst = num(text(region, 'remaplsbfirst'))
+    checksumElements.push(el)
     checksums.push({
       title: text(el, 'title') || 'Checksum',
       algorithm: CHECKSUMS.some(c => c.id === algorithm) ? algorithm : null,
       start: start + ctx.offset, end: end + ctx.offset, store: store + ctx.offset,
-      lsbFirst: ctx.defaults.lsbFirst,
+      lsbFirst: lsbFirst === undefined ? ctx.defaults.lsbFirst : lsbFirst === 1,
     })
   }
 
-  return {
+  const def: XdfDefinition = {
     title: (header && text(header, 'deftitle')) || 'XDF tanpa judul',
     description: (header && text(header, 'description')) || '',
     items, checksums, warnings,
   }
+  return { def, doc, elements: itemElements, checksumElements, offset: ctx.offset }
 }

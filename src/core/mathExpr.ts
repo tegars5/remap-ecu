@@ -217,8 +217,22 @@ function probes(f: DataFormat): number[] {
 }
 
 export function makeConversion(equation: string, f: DataFormat, variable = 'X'): Conversion {
-  const toPhysical = compileExpr(equation, variable)
-  return { equation, toPhysical, toRaw: invert(toPhysical, f) }
+  return remember(JSON.stringify([equation, variable, f.bits, f.signed, f.float]), () => {
+    const toPhysical = compileExpr(equation, variable)
+    return { equation, toPhysical, toRaw: invert(toPhysical, f) }
+  })
+}
+
+const known = new Map<string, Conversion>()
+/** Ribuan item biasanya hanya memakai puluhan persamaan, dan mencari kebalikannya mahal. */
+export function remember(key: string, make: () => Conversion): Conversion {
+  let conv = known.get(key)
+  if (!conv) {
+    conv = make()
+    if (known.size >= 500) known.clear()
+    known.set(key, conv)
+  }
+  return conv
 }
 
 /** Kebalikan dari `toPhysical`, atau null jika tidak bisa dibalik. */

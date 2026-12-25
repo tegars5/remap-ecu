@@ -37,6 +37,8 @@ interface ItemBase {
   categories: string[]
   /** Terisi jika item tidak boleh diedit. */
   readOnlyReason?: string
+  /** Persamaannya tidak bisa dihitung, jadi yang tampil adalah nilai raw. */
+  rawOnly?: boolean
 }
 
 export interface XdfAxis {
@@ -47,6 +49,7 @@ export interface XdfAxis {
   block?: DataBlock
   conv?: Conversion
   labels?: string[]
+  rawOnly?: boolean
 }
 
 export interface XdfTable extends ItemBase {
