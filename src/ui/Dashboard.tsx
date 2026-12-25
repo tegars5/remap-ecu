@@ -1,4 +1,4 @@
-import { alertsFor, logDuration } from '../rt/log.ts'
+import { alertsFor, logDuration, samplesUntil } from '../rt/log.ts'
 import { CHANNELS } from '../rt/types.ts'
 import { currentSimMaps, LIVE_WINDOW_MS, useRt } from '../store/rt.ts'
 import { Gauge } from './Gauge.tsx'
@@ -37,7 +37,7 @@ export function Dashboard() {
           <table className="num mt-2 w-full text-right text-xs">
             <thead><tr className="text-dim"><th>Waktu (s)</th>{CHANNELS.map(c => <th key={c.key}>{c.label}</th>)}</tr></thead>
             <tbody>
-              {(playback ? samples.filter(s => s.t <= position) : samples).slice(-10).reverse().map(s => (
+              {(playback ? samplesUntil(samples, position, 10) : samples.slice(-10)).reverse().map(s => (
                 <tr key={s.t}><td>{(s.t / 1000).toFixed(2)}</td>{CHANNELS.map(c => <td key={c.key}>{s[c.key]?.toFixed(c.decimals) ?? '—'}</td>)}</tr>
               ))}
             </tbody>

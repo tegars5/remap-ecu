@@ -1,3 +1,5 @@
+import { minMax } from '../core/binary.ts'
+
 type Rgb = [number, number, number]
 
 /** Satu hue biru, gelap ke terang. Dipakai heatmap dan surface 3D. */
@@ -31,6 +33,5 @@ export function delta(v: number, maxAbs: number): CellColor {
 }
 
 export function extent(grid: number[][]): [number, number] {
-  const flat = grid.flat().filter(Number.isFinite)
-  return flat.length ? [Math.min(...flat), Math.max(...flat)] : [0, 0]
+  return minMax(grid.flat()) ?? [0, 0]
 }

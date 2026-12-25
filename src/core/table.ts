@@ -38,15 +38,28 @@ export function applyOp(value: number, op: CellOp, operand: number): number {
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t
 
-/** Isi sel di antara tepi pilihan. 'both' = bilinear dari empat sudut. */
-export function interpolate(grid: number[][], s: Rect, dir: 'h' | 'v' | 'both'): number[][] {
+/** Posisi 0..1 tiap titik di antara dua ujung, menurut nilai axis. Axis yang tidak monoton memakai indeks. */
+function fractions(axis: number[] | undefined, from: number, to: number): number[] {
+  const n = to - from
+  const part = axis?.slice(from, to + 1) ?? []
+  const span = part[n] - part[0]
+  if (part.length === n + 1 && Number.isFinite(span) && span !== 0 && part.every((v, i) => i === 0 || (v - part[i - 1]) * span >= 0)) {
+    return part.map(v => (v - part[0]) / span)
+  }
+  return Array.from({ length: n + 1 }, (_, i) => (n ? i / n : 0))
+}
+
+/** Isi sel di antara tepi pilihan, sebanding dengan jarak breakpoint axis. 'both' = bilinear dari empat sudut. */
+export function interpolate(grid: number[][], s: Rect, dir: 'h' | 'v' | 'both', xs?: number[], ys?: number[]): number[][] {
   const rows = s.r1 - s.r0
   const cols = s.c1 - s.c0
+  const txs = fractions(xs, s.c0, s.c1)
+  const tys = fractions(ys, s.r0, s.r1)
   return Array.from({ length: rows + 1 }, (_, i) => Array.from({ length: cols + 1 }, (_, j) => {
     const r = s.r0 + i
     const c = s.c0 + j
-    const tx = cols ? j / cols : 0
-    const ty = rows ? i / rows : 0
+    const tx = txs[j]
+    const ty = tys[i]
     if (dir === 'h') return lerp(grid[r][s.c0], grid[r][s.c1], tx)
     if (dir === 'v') return lerp(grid[s.r0][c], grid[s.r1][c], ty)
     return lerp(lerp(grid[s.r0][s.c0], grid[s.r0][s.c1], tx), lerp(grid[s.r1][s.c0], grid[s.r1][s.c1], tx), ty)
@@ -137,6 +150,12 @@ export function stepCells(bin: Uint8Array, block: DataBlock, conv: Conversion, s
     out.push(line)
   }
   return out
+}
+
+/** Pilihan sebagai TSV. 12 digit cukup untuk kembali ke raw yang sama tanpa sisa pembulatan biner seperti 0.30000000000000004. */
+export function toTsv(grid: number[][], s: Rect): string {
+  return grid.slice(s.r0, s.r1 + 1)
+    .map(row => row.slice(s.c0, s.c1 + 1).map(v => (Number.isFinite(v) ? String(Number(v.toPrecision(12))) : '')).join('\t')).join('\n')
 }
 
 /** Teks TSV dari spreadsheet. Koma desimal diterima; sel kosong dilewati. */

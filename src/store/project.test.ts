@@ -42,9 +42,38 @@ it('memilih byte memilih sel pemiliknya', () => {
   expect(s().selectionFrom).toBe('hex')
 })
 it('BIN yang terlalu kecil memunculkan peringatan dan menolak penulisan', () => {
+  s().loadXdf(buildXdf(), 'x.xdf')
   s().loadBin(new Uint8Array(16), 'kecil.bin')
   expect(s().toast?.kind).toBe('warn')
   s().writeValues('Set', fuel(), 0, 0, [[4]])
   expect(s().toast?.kind).toBe('error')
   expect(s().undoStack).toHaveLength(0)
+})
+
+const dump = () => new Uint8Array(65536).map((_, i) => (i * 31) & 0xff)
+it('membuka BIN sendiri melepas XDF dan checksum sample sehingga koreksi tidak mengubah byte', () => {
+  s().loadBin(dump(), 'motor.bin')
+  expect(s().fixChecksums()).toBe(true)
+  expect(s().bin).toEqual(dump())
+  expect(s()).toMatchObject({ def: null, xdfName: '', checksums: [], selectedId: null, isSample: false })
+})
+it('menukar sample dengan referensi milik pengguna juga melepas checksum sample', () => {
+  s().loadRef(dump(), 'motor.bin')
+  s().swapRef()
+  expect(s().binName).toBe('motor.bin')
+  s().fixChecksums()
+  expect(s().bin).toEqual(dump())
+  expect(s().def).toBeNull()
+})
+it('menukar kedua BIN sample mempertahankan XDF', () => {
+  s().swapRef()
+  expect(s().binName).toBe('s')
+  expect(s().def).not.toBeNull()
+  expect(s().isSample).toBe(true)
+})
+it('XDF yang dibuka pengguna tetap dipakai saat BIN diganti', () => {
+  s().loadXdf(buildXdf(), 'milik-saya.xdf')
+  s().loadBin(buildBin('stock'), 'lain.bin')
+  expect(s().xdfName).toBe('milik-saya.xdf')
+  expect(s().checksums).toHaveLength(1)
 })

@@ -55,4 +55,16 @@ export function blockFits(b: DataBlock, size: number): boolean {
   return Math.min(...corners) >= 0 && Math.max(...corners) + b.format.bits / 8 <= size
 }
 
+/** Nilai hingga terkecil dan terbesar. Tanpa spread, karena `Math.min(...x)` gagal pada ratusan ribu elemen. */
+export function minMax(values: Iterable<number>): [number, number] | null {
+  let lo = Infinity
+  let hi = -Infinity
+  for (const v of values) {
+    if (!Number.isFinite(v)) continue
+    if (v < lo) lo = v
+    if (v > hi) hi = v
+  }
+  return lo <= hi ? [lo, hi] : null
+}
+
 export const hex = (n: number, width = 0) => n.toString(16).toUpperCase().padStart(width, '0')

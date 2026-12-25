@@ -7,9 +7,11 @@ import { FlagEditor, ScalarEditor } from './ScalarEditor.tsx'
 
 export function EditorPanel() {
   const bin = useProject(s => s.bin)
+  const def = useProject(s => s.def)
   const item = useSelectedItem()
   const [showHex, setShowHex] = useState(true)
   if (!bin) return <p className="p-4 text-dim">Buka file BIN dan XDF, atau muat sample.</p>
+  if (!def) return <p className="p-4 text-dim">Buka file XDF yang cocok dengan BIN ini, atau lihat isinya di tab Hex.</p>
   if (!item) return <p className="p-4 text-dim">Pilih parameter di daftar kiri.</p>
 
   let body

@@ -36,6 +36,8 @@ Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample pro
 5. Buka **Compare** untuk melihat perbedaan tuned dan stock.
 6. **Ekspor BIN** mengoreksi checksum lalu mengunduh file baru. File asli tidak ditimpa.
 
+Saat Anda membuka BIN sendiri, XDF dan checksum sample dilepas; buka XDF yang cocok setelahnya.
+
 ## Pintasan di tabel
 
 | Tombol | Aksi |
@@ -43,6 +45,7 @@ Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample pro
 | Panah, Shift+panah | Pindah, perluas pilihan |
 | Angka lalu Enter | Isi semua sel terpilih |
 | Enter / F2 | Edit sel |
+| Escape | Batalkan ketikan |
 | PageUp / PageDown | Naik/turun satu langkah raw |
 | Ctrl+A, Ctrl+C, Ctrl+V | Pilih semua, salin, tempel (kompatibel spreadsheet) |
 | Ctrl+Z, Ctrl+Y | Undo, redo |

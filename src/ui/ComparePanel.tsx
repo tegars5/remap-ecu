@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { hex } from '../core/binary.ts'
 import { copyItemPatches, diffItems, diffRegions } from '../core/compare.ts'
 import { formatValue, readFlag, readGrid } from '../core/table.ts'
@@ -10,7 +11,10 @@ import { StaticGrid } from './StaticGrid.tsx'
 const MODES = { delta: 'Selisih', work: 'BIN kerja', ref: 'Referensi' } as const
 
 export function ComparePanel() {
-  const s = useProject()
+  const s = useProject(useShallow(p => ({
+    bin: p.bin, ref: p.ref, def: p.def, selectedId: p.selectedId, binName: p.binName, refName: p.refName,
+    commit: p.commit, loadRef: p.loadRef, swapRef: p.swapRef, select: p.select, selectOffset: p.selectOffset, setTab: p.setTab,
+  })))
   const { bin, ref, def, selectedId } = s
   const [mode, setMode] = useState<keyof typeof MODES>('delta')
   const items = useMemo(() => (bin && ref && def ? diffItems(def, bin, ref) : []), [bin, ref, def])

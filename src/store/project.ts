@@ -17,6 +17,8 @@ export interface ProjectState {
   savedBin: Uint8Array | null
   ref: Uint8Array | null
   refName: string
+  /** Referensi berasal dari sample project, bukan file pengguna. */
+  refIsSample: boolean
   def: XdfDefinition | null
   xdfName: string
   isSample: boolean
@@ -66,8 +68,12 @@ const xdfState = (def: XdfDefinition, name: string) => ({
   selectionFrom: 'editor' as const,
 })
 
+/** XDF dan checksum sample tidak boleh menempel pada BIN pengguna: koreksi otomatis akan menimpa byte yang salah. */
+const withoutSample = { def: null, xdfName: '', checksums: [], selectedId: null, rect: ORIGIN, isSample: false, refIsSample: false }
+const SAMPLE_REMOVED = 'XDF dan checksum sample dilepas. Buka XDF yang cocok dengan BIN ini.'
+
 export const useProject = create<ProjectState>()((set, get) => ({
-  bin: null, binName: '', savedBin: null, ref: null, refName: '', def: null, xdfName: '', isSample: false,
+  bin: null, binName: '', savedBin: null, ref: null, refName: '', refIsSample: false, def: null, xdfName: '', isSample: false,
   checksums: [], autoChecksum: true, selectedId: null, rect: ORIGIN, hexCursor: 0, selectionFrom: 'editor',
   undoStack: [], redoStack: [], tab: 'editor', toast: null,
 
@@ -78,12 +84,14 @@ export const useProject = create<ProjectState>()((set, get) => ({
   loadBin: (bytes, name) => {
     if (!bytes.length) throw new Error('File BIN kosong')
     // File baru menjadi referensi awal sehingga Compare menunjukkan editan sejak dibuka.
-    set({ ...fileState(bytes, name), ref: bytes, refName: `${name} (asli)`, isSample: false })
+    const { isSample, notify } = get()
+    set({ ...fileState(bytes, name), ref: bytes, refName: `${name} (asli)`, refIsSample: false, ...(isSample && withoutSample) })
+    if (isSample) notify('info', SAMPLE_REMOVED)
     warnMisfit(get)
   },
   loadRef: (bytes, name) => {
     if (!bytes.length) throw new Error('File BIN kosong')
-    set({ ref: bytes, refName: name })
+    set({ ref: bytes, refName: name, refIsSample: false })
     const { bin, notify } = get()
     if (bin && bin.length !== bytes.length) {
       notify('warn', `Ukuran referensi (${bytes.length} byte) berbeda dari BIN kerja (${bin.length} byte)`)
@@ -97,12 +105,14 @@ export const useProject = create<ProjectState>()((set, get) => ({
   },
   loadProject: p => {
     const def = parseXdf(p.xml)
-    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xdfName), ref: p.ref, refName: p.refName, isSample: true })
+    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xdfName), ref: p.ref, refName: p.refName, isSample: true, refIsSample: true })
   },
   swapRef: () => {
-    const { bin, ref, binName, refName } = get()
+    const { bin, ref, binName, refName, isSample, refIsSample, notify } = get()
     if (!bin || !ref) return
-    set({ ...fileState(ref, refName), ref: bin, refName: binName })
+    const foreign = isSample && !refIsSample
+    set({ ...fileState(ref, refName), ref: bin, refName: binName, ...(foreign && withoutSample) })
+    if (foreign) notify('info', SAMPLE_REMOVED)
   },
 
   select: (id, rect = ORIGIN) => set({ selectedId: id, rect, selectionFrom: 'editor' }),

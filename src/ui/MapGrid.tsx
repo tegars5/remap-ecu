@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { axisLabels, formatValue, parseTsv, stepCells, type Rect } from '../core/table.ts'
+import { axisLabels, formatValue, parseTsv, stepCells, toTsv, type Rect } from '../core/table.ts'
 import type { XdfTable } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
 import { extent, heat } from './colors.ts'
@@ -18,7 +18,10 @@ export function MapGrid({ item, bin, grid, trace }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const anchor = useRef({ r: 0, c: 0 })
   const head = useRef({ r: 0, c: 0 })
-  const [typing, setTyping] = useState<string | null>(null)
+  const [typing, setTypingState] = useState<string | null>(null)
+  /** Salinan sinkron: memindahkan fokus memicu onBlur sebelum React merender ulang. */
+  const draft = useRef<string | null>(null)
+  const setTyping = (v: string | null) => { draft.current = v; setTypingState(v) }
   const editable = !item.readOnlyReason
   const xs = useMemo(() => axisLabels(bin, item.x), [bin, item])
   const ys = useMemo(() => axisLabels(bin, item.y), [bin, item])
@@ -46,13 +49,14 @@ export function MapGrid({ item, bin, grid, trace }: Props) {
     useProject.getState().writeValues('Set', item, rect.r0, rect.c0, Array.from({ length: rect.r1 - rect.r0 + 1 }, () => line))
   }
   const finish = (save: boolean) => {
-    if (typing === null) return
-    if (save && typing.trim()) {
-      const v = Number(typing.replace(',', '.'))
-      if (Number.isFinite(v)) fill(v)
-      else useProject.getState().notify('error', `"${typing}" bukan angka`)
-    }
+    const text = draft.current
+    if (text === null) return
     setTyping(null)
+    if (save && text.trim()) {
+      const v = Number(text.replace(',', '.'))
+      if (Number.isFinite(v)) fill(v)
+      else useProject.getState().notify('error', `"${text}" bukan angka`)
+    }
     box.current?.focus()
   }
   const onKey = (e: React.KeyboardEvent) => {
@@ -79,8 +83,7 @@ export function MapGrid({ item, bin, grid, trace }: Props) {
   const onCopy = (e: React.ClipboardEvent) => {
     if (typing !== null) return
     e.preventDefault()
-    e.clipboardData.setData('text/plain', grid.slice(rect.r0, rect.r1 + 1)
-      .map(row => row.slice(rect.c0, rect.c1 + 1).map(v => formatValue(v, item.decimals)).join('\t')).join('\n'))
+    e.clipboardData.setData('text/plain', toTsv(grid, rect))
   }
   const onPaste = (e: React.ClipboardEvent) => {
     if (typing !== null) return

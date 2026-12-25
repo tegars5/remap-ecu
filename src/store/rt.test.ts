@@ -4,7 +4,7 @@ import type { XdfTable } from '../core/types.ts'
 import { emptySample, type DataSource, type Sample } from '../rt/types.ts'
 import { buildBin, buildLog, buildXdf } from '../sample/buildSample.ts'
 import { useProject } from './project.ts'
-import { currentSimMaps, recentSamples, useRt } from './rt.ts'
+import { currentSimMaps, hasUnsavedLog, recentSamples, useRt } from './rt.ts'
 
 const s = () => useRt.getState()
 class Fake implements DataSource {
@@ -80,4 +80,32 @@ it('sample log bisa dibuka', () => {
   s().openCsv(buildLog(), 'demo-log.csv')
   expect(s().status).toBe('playback')
   expect(s().log!.samples).toHaveLength(750)
+})
+
+async function record(n: number) {
+  const src = new Fake()
+  await s().startLive(() => src)
+  src.emit(row(0))
+  s().startRecording()
+  for (let i = 0; i < n; i++) src.emit(row(i * 100))
+}
+it('rekaman ditandai belum disimpan sampai diekspor atau diganti', async () => {
+  await record(5)
+  expect(hasUnsavedLog(s())).toBe(true)
+  s().stopRecording()
+  expect(hasUnsavedLog(s())).toBe(true)
+  s().markLogSaved()
+  expect(hasUnsavedLog(s())).toBe(false)
+  await record(5)
+  s().openCsv('time_s,rpm\n0,1\n1,2', 'lain.csv')
+  expect(s().log!.name).toBe('lain.csv')
+  expect(hasUnsavedLog(s())).toBe(false)
+})
+it('memutar log saat merekam memakai rekaman baru dan berhenti di ujungnya', async () => {
+  s().openCsv('time_s,rpm\n0,1\n600,2', 'panjang.csv')
+  await record(6)
+  s().play()
+  expect(s().log!.samples).toHaveLength(6)
+  vi.advanceTimersByTime(1000)
+  expect(s().playing).toBe(false)
 })

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { XdfAxis } from '../core/types.ts'
-import { alertsFor, decimate, indexAt, parseCsv, toCsv } from './log.ts'
+import { alertsFor, decimate, indexAt, parseCsv, samplesUntil, toCsv } from './log.ts'
 import { decodeObd, LineParser, OBD_PIDS } from './protocol.ts'
 import { ElmSource, StreamSource, type ByteLink } from './serial.ts'
 import { DEFAULT_MAPS, EcuSimulator } from './simulator.ts'
@@ -152,4 +152,11 @@ describe('log', () => {
     expect(alertsFor({ ...s, tps: 20 }, 10500)).toEqual([])
     expect(alertsFor({ ...s, rpm: 10400, afr: 12.8, ect: 112 }, 10500).map(a => a.channel)).toEqual(['rpm', 'ect'])
   })
+})
+it('samplesUntil mengambil sampel terakhir sampai posisi playback', () => {
+  const list = Array.from({ length: 50 }, (_, i) => emptySample(i * 100))
+  for (const t of [0, 50, 100, 2345, 9999]) {
+    expect(samplesUntil(list, t, 10)).toEqual(list.filter(x => x.t <= t).slice(-10))
+  }
+  expect(samplesUntil([], 0, 10)).toEqual([])
 })

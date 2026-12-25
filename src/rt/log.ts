@@ -49,6 +49,12 @@ export function indexAt(samples: Sample[], t: number): number {
   return lo
 }
 
+/** Paling banyak `count` sampel terakhir dengan t <= waktu; `samples` terurut. */
+export function samplesUntil(samples: Sample[], t: number, count: number): Sample[] {
+  const end = samples.length && samples[0].t <= t ? indexAt(samples, t) + 1 : 0
+  return samples.slice(Math.max(0, end - count), end)
+}
+
 /** Titik grafik: min dan max per ember supaya lonjakan pendek tetap terlihat. */
 export function decimate(samples: Sample[], key: ChannelKey, buckets: number): { t: number; v: number }[] {
   const pts = samples.flatMap(s => (s[key] === null ? [] : [{ t: s.t, v: s[key]! }]))

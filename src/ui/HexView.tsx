@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { hex } from '../core/binary.ts'
+import { hex, minMax } from '../core/binary.ts'
 import { itemBytes } from '../core/table.ts'
 import { useProject, useSelectedItem } from '../store/project.ts'
 
@@ -39,8 +39,8 @@ export function HexView() {
 
   // Pilihan dari editor menggerakkan hex viewer; klik di hex tidak.
   useEffect(() => {
-    if (from !== 'editor' || !ofCells.size) return
-    const first = Math.min(...ofCells)
+    const first = minMax(ofCells)?.[0]
+    if (from !== 'editor' || first === undefined) return
     useProject.setState({ hexCursor: first })
     reveal(first)
   }, [ofCells, from])

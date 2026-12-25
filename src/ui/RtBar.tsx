@@ -4,7 +4,7 @@ import { ElmSource, openSerial, serialSupported, StreamSource } from '../rt/seri
 import { SIM_MODES, type SimMode } from '../rt/simulator.ts'
 import { CHANNELS } from '../rt/types.ts'
 import { useRt } from '../store/rt.ts'
-import { download, openWith } from './files.ts'
+import { confirmDiscardLog, download, openWith } from './files.ts'
 import { loadSampleLog } from './sample.ts'
 
 const SOURCES = { sim: 'ECU Simulator', stream: 'Serial: stream teks', elm: 'Serial: ELM327' } as const
@@ -29,9 +29,16 @@ function Player() {
   return (
     <div className="flex items-center gap-2">
       <span className="head">Log</span>
-      <button className="btn" onClick={loadSampleLog}>Log contoh</button>
-      <button className="btn" onClick={() => openWith('.csv,.txt', async f => useRt.getState().openCsv(await f.text(), f.name))}>Buka CSV</button>
-      <button className="btn" disabled={!log} onClick={() => log && download(log.name.replace(/(\.\w+)?$/, '.csv'), toCsv(log.samples), 'text/csv')}>Ekspor CSV</button>
+      <button className="btn" onClick={() => confirmDiscardLog() && loadSampleLog()}>Log contoh</button>
+      <button className="btn" onClick={() => openWith('.csv,.txt', async f => {
+        const text = await f.text()
+        if (confirmDiscardLog()) useRt.getState().openCsv(text, f.name)
+      })}>Buka CSV</button>
+      <button className="btn" disabled={!log} onClick={() => {
+        if (!log) return
+        download(log.name.replace(/(\.\w+)?$/, '.csv'), toCsv(log.samples), 'text/csv')
+        useRt.getState().markLogSaved()
+      }}>Ekspor CSV</button>
       <button className="btn w-16" disabled={!log} onClick={playing ? pause : play}>{playing ? 'Jeda' : 'Putar'}</button>
       <select className="field" aria-label="Kecepatan playback" value={speed} onChange={e => setSpeed(Number(e.target.value))}>
         {[0.25, 0.5, 1, 2, 4, 8].map(v => <option key={v} value={v}>{v}×</option>)}
@@ -87,7 +94,7 @@ export function RtBar() {
           </select>
         )}
         <button className={`btn ${live ? '' : 'btn-on'}`} disabled={blocked} onClick={() => void (live ? stop() : start())}>{live ? 'Berhenti' : 'Mulai'}</button>
-        <button className={`btn ${recording ? 'border-bad text-bad' : ''}`} disabled={status !== 'live'} onClick={recording ? stopRecording : startRecording}>
+        <button className={`btn ${recording ? 'border-bad text-bad' : ''}`} disabled={status !== 'live'} onClick={() => (recording ? stopRecording() : confirmDiscardLog() && startRecording())}>
           {recording ? `Selesai rekam (${count})` : 'Rekam'}
         </button>
         <label className="flex items-center gap-2 text-xs"><input type="checkbox" className="accent-accent" checked={tracing} onChange={e => setTracing(e.target.checked)} /> Map tracing</label>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { isDirty, useProject, type Tab } from '../store/project.ts'
+import { hasUnsavedLog, useRt } from '../store/rt.ts'
 import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
@@ -53,7 +54,7 @@ export function App() {
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); useProject.getState().undo() }
       if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); useProject.getState().redo() }
     }
-    const onLeave = (e: BeforeUnloadEvent) => { if (isDirty(useProject.getState())) e.preventDefault() }
+    const onLeave = (e: BeforeUnloadEvent) => { if (isDirty(useProject.getState()) || hasUnsavedLog(useRt.getState())) e.preventDefault() }
     window.addEventListener('keydown', onKey)
     window.addEventListener('beforeunload', onLeave)
     return () => {
