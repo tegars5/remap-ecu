@@ -18,9 +18,9 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Panel Compare dan Checksum
 
 ## Fase 3: Map editor 2D & 3D
-- [ ] Grid heatmap dengan seleksi multi-sel
-- [ ] Operasi `+ - * % =`, interpolasi H/V, copy/paste
-- [ ] Surface 3D interaktif dan grafik garis untuk tabel 1D
+- [x] Grid heatmap dengan seleksi multi-sel
+- [x] Operasi `+ - * % =`, interpolasi H/V, copy/paste
+- [x] Surface 3D interaktif dan grafik garis untuk tabel 1D
 
 ## Fase 4: Real-time & logging
 - [ ] ECU Simulator yang memakai map dari BIN

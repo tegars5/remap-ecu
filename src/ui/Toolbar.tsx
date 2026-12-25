@@ -27,7 +27,10 @@ export function Toolbar() {
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
       <h1 className="mr-2 text-sm font-bold tracking-wide">REMAP<span className="text-accent">ECU</span></h1>
-      <button className="btn" onClick={() => confirmDiscard() && openWith('.bin,.ori,.mod,.rom', async f => s.loadBin(await readBytes(f), f.name))}>Buka BIN</button>
+      <button className="btn" onClick={() => openWith('.bin,.ori,.mod,.rom', async f => {
+        const bytes = await readBytes(f)
+        if (confirmDiscard()) s.loadBin(bytes, f.name)
+      })}>Buka BIN</button>
       <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(await f.text(), f.name))}>Buka XDF</button>
       <button className="btn" onClick={() => confirmDiscard() && loadSampleProject()}>Muat sample</button>
       <button className="btn" disabled={!s.bin} onClick={exportBin}>Ekspor BIN</button>

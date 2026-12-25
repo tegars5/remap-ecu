@@ -1,4 +1,4 @@
-import { blockFits, cellAddress, encodeRaw, readRaw } from './binary.ts'
+import { blockFits, cellAddress, encodeRaw, rawRange, readRaw } from './binary.ts'
 import type { Conversion, DataBlock, Patch, XdfAxis, XdfFlag, XdfItem } from './types.ts'
 
 /** Persegi pilihan, inklusif. */
@@ -120,4 +120,32 @@ export function itemBytes(item: XdfItem, rect?: Rect): Set<number> {
     }
   }
   return out
+}
+
+/** Nilai sel setelah raw digeser satu langkah ke arah nilai fisik yang lebih besar (dir=1) atau kecil (dir=-1). */
+export function stepCells(bin: Uint8Array, block: DataBlock, conv: Conversion, s: Rect, dir: 1 | -1): number[][] {
+  const [min, max] = rawRange(block.format)
+  const out: number[][] = []
+  for (let r = s.r0; r <= s.r1; r++) {
+    const line: number[] = []
+    for (let c = s.c0; c <= s.c1; c++) {
+      const raw = readRaw(bin, cellAddress(block, r, c), block.format)
+      const now = conv.toPhysical(raw)
+      const near = [raw - 1, raw + 1].filter(n => n >= min && n <= max).map(conv.toPhysical)
+      line.push(near.find(v => (v - now) * dir > 0) ?? now)
+    }
+    out.push(line)
+  }
+  return out
+}
+
+/** Teks TSV dari spreadsheet. Koma desimal diterima; sel kosong dilewati. */
+export function parseTsv(text: string): (number | null)[][] {
+  return text.replace(/[\r\n]+$/, '').split(/\r?\n/).map(line => line.split('\t').map(cell => {
+    const t = cell.trim()
+    if (!t) return null
+    const n = Number(t.includes('.') ? t : t.replace(',', '.'))
+    if (!Number.isFinite(n)) throw new Error(`"${t}" bukan angka`)
+    return n
+  }))
 }
