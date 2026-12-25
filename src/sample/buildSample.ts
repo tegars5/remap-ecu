@@ -2,6 +2,9 @@ import { applyPatches, encodeRaw, hex } from '../core/binary.ts'
 import { checksumPatch } from '../core/checksum.ts'
 import type { ChecksumDef, DataFormat } from '../core/types.ts'
 import { baseIgnition, stoichPulse, targetAfr } from '../rt/engineModel.ts'
+import { toCsv } from '../rt/log.ts'
+import { DEFAULT_MAPS, EcuSimulator } from '../rt/simulator.ts'
+import type { Sample } from '../rt/types.ts'
 
 /** ECU fiktif 32 KB, big-endian. Bukan salinan ECU produksi. */
 const SIZE = 0x8000
@@ -19,6 +22,10 @@ const ADDR = {
   fuel: 0x1100, ignition: 0x1300, afr: 0x1400, deadTime: 0x1500, ectCorr: 0x1510,
   revLimit: 0x1600, idle: 0x1602, fanOn: 0x1604, fanOff: 0x1605, injector: 0x1606, flags: 0x1610,
 }
+
+/** Stock dibuat terlalu irit di putaran tengah dan terlalu kaya di putaran atas. */
+const stockError = (rpm: number, tps: number) =>
+  rpm >= 9000 ? 1.07 : rpm >= 3000 && rpm <= 7000 && tps >= 12 ? 0.93 : 1
 
 export const SAMPLE_CHECKSUM: ChecksumDef = {
   title: 'Checksum utama', algorithm: 'wordsum16', start: 0, end: SIZE - 1, store: SIZE - 2, lsbFirst: false,
@@ -43,9 +50,7 @@ export function buildBin(variant: 'stock' | 'tuned'): Uint8Array<ArrayBuffer> {
   put(ADDR.ectAxis, S8, ECT)
   put(ADDR.fuel, U16, map((r, t) => {
     const ideal = (stoichPulse(r, t) * 14.7) / targetAfr(r, t)
-    // Stock dibuat terlalu irit di putaran tengah dan terlalu kaya di putaran atas.
-    const error = r >= 9000 ? 1.07 : r >= 3000 && r <= 7000 && t >= 12 ? 0.93 : 1
-    return (ideal * (tuned ? 1 : error)) / 0.004
+    return (ideal * (tuned ? 1 : stockError(r, t))) / 0.004
   }))
   put(ADDR.ignition, U8, map((r, t) => {
     const extra = tuned && r >= 4000 && r <= 9000 && t >= 40 ? 1.5 : 0
@@ -134,4 +139,17 @@ export function buildXdf(): string {
   </XDFCHECKSUM>
 </XDFFORMAT>
 `
+}
+
+/** Log 75 detik dari motor dengan map stock: berkendara di jalan lalu dyno pull. */
+export function buildLog(): string {
+  const sim = new EcuSimulator(42)
+  const maps = { ...DEFAULT_MAPS, pulse: (r: number, t: number) => DEFAULT_MAPS.pulse(r, t) * stockError(r, t) }
+  const samples: Sample[] = []
+  for (let i = 0; i < 1500; i++) {
+    sim.mode = i < 100 ? 'idle' : i < 900 ? 'street' : 'pull'
+    const s = sim.step(50, maps)
+    if (i % 2 === 0) samples.push(s)
+  }
+  return toCsv(samples.map(s => ({ ...s, t: s.t - samples[0].t })))
 }

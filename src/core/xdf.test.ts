@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { buildBin, buildXdf, SAMPLE_CHECKSUM } from '../sample/buildSample.ts'
+import { buildBin, buildLog, buildXdf, SAMPLE_CHECKSUM } from '../sample/buildSample.ts'
 import { applyPatches } from './binary.ts'
 import { verifyChecksum } from './checksum.ts'
 import { copyItemPatches, diffItems } from './compare.ts'
@@ -59,6 +59,7 @@ describe('sample project', () => {
     expect(read('demo-stock.bin').equals(stock)).toBe(true)
     expect(read('demo-tuned.bin').equals(tuned)).toBe(true)
     expect(read('demo.xdf').toString()).toBe(buildXdf())
+    expect(read('demo-log.csv').toString()).toBe(buildLog())
   })
 })
 

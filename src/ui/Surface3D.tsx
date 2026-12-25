@@ -18,6 +18,14 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   const [plotly, setPlotly] = useState<Plotly | null>(null)
   const [error, setError] = useState('')
 
+  const latestLive = useRef(live)
+  latestLive.current = live
+  const pending = useRef(false)
+  /** Plot sudah digambar dan belum di-purge. */
+  const drawn = useRef(false)
+  /** Titik live sedang tampil. */
+  const shown = useRef(false)
+
   useEffect(() => {
     let active = true
     import('plotly.js-gl3d-dist-min').then(
@@ -29,9 +37,9 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   useEffect(() => {
     const el = box.current
     if (!plotly || !el) return
-    const ro = new ResizeObserver(() => { if (el.clientWidth && el.classList.contains('js-plotly-plot')) plotly.Plots.resize(el) })
+    const ro = new ResizeObserver(() => { if (el.clientWidth && drawn.current) plotly.Plots.resize(el) })
     ro.observe(el)
-    return () => { ro.disconnect(); plotly.purge(el) }
+    return () => { ro.disconnect(); drawn.current = false; plotly.purge(el) }
   }, [plotly])
 
   useEffect(() => {
@@ -67,13 +75,23 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
         aspectmode: 'manual', aspectratio: { x: 1.1, y: 1.1, z: 0.7 },
         camera: { eye: { x: -1.9, y: -1.9, z: 1.15 }, center: { x: 0, y: 0, z: -0.12 } },
       },
-    }, { displaylogo: false, displayModeBar: false }).catch(() => setError('Grafik 3D membutuhkan WebGL.'))
+    }, { displaylogo: false, displayModeBar: false }).then(() => { if (el.isConnected) drawn.current = true }, () => setError('Grafik 3D membutuhkan WebGL.'))
+    shown.current = false
   }, [plotly, item, grid, xs, ys, rect])
 
   useEffect(() => {
     const el = box.current
-    if (!plotly || !el?.classList.contains('js-plotly-plot')) return
-    void plotly.restyle(el, { x: [live ? [live.x] : []], y: [live ? [live.y] : []], z: [live ? [live.z] : []] }, [2])
+    if (!plotly || !el || !drawn.current || (!live && !shown.current)) return
+    // Plotly menggambar ulang seluruh scene, jadi cukup sekitar 8 kali per detik.
+    if (pending.current) return
+    pending.current = true
+    setTimeout(() => {
+      pending.current = false
+      if (!drawn.current) return
+      const p = latestLive.current
+      shown.current = !!p
+      void plotly.restyle(el, { x: [p ? [p.x] : []], y: [p ? [p.y] : []], z: [p ? [p.z] : []] }, [2])
+    }, 120)
   }, [plotly, live, item, grid, rect])
 
   return (

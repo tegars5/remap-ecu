@@ -1,4 +1,5 @@
 import { useProject } from '../store/project.ts'
+import { useRt } from '../store/rt.ts'
 
 async function get(name: string): Promise<Response> {
   const res = await fetch(`${import.meta.env.BASE_URL}samples/${name}`)
@@ -20,5 +21,13 @@ export async function loadSampleProject() {
     })
   } catch (e) {
     useProject.getState().notify('error', `Sample gagal dimuat: ${(e as Error).message}`)
+  }
+}
+
+export async function loadSampleLog() {
+  try {
+    useRt.getState().openCsv(await (await get('demo-log.csv')).text(), 'demo-log.csv')
+  } catch (e) {
+    useProject.getState().notify('error', `Log contoh gagal dimuat: ${(e as Error).message}`)
   }
 }

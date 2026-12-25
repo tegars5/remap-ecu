@@ -28,7 +28,7 @@ const check = (name, ok, info = '') => {
 async function open(name) {
   const page = await (await browser.createBrowserContext()).newPage()
   await page.setViewport({ width: 1440, height: 900 })
-  page.on('pageerror', e => errors.push(`${name}: ${e.message}`))
+  page.on('pageerror', e => errors.push(`${name}: ${e.stack ?? e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`) })
   page.setDefaultTimeout(10000)
   await page.goto(url)
@@ -101,6 +101,40 @@ const scenarios = {
     await click('Koreksi checksum')
     check('koreksi checksum', (await body()).includes('Checksum: valid'))
     await shot('checksum')
+  },
+  async rt({ page, shot, click, body, wait }) {
+    const rpm = () => page.$eval('[data-testid="readouts"]', e => Number(/RPM (\d+)/.exec(e.textContent)?.[1]))
+    await page.select('select[aria-label="Mode simulator"]', 'pull')
+    await click('Mulai')
+    await page.waitForSelector('[data-trace="main"]')
+    await click('Rekam')
+    const seen = new Set()
+    for (let i = 0; i < 12; i++) {
+      seen.add(await page.$eval('[data-trace="main"]', e => e.dataset.cell))
+      await wait(250)
+    }
+    check('sel tracing berpindah mengikuti mesin', seen.size >= 3, [...seen].join(' '))
+    check('simulator mengirim RPM', (await rpm()) > 600)
+    await shot('tracing')
+    await click('Dashboard', '[role=tablist]')
+    await wait(1500)
+    await shot('dashboard-live')
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Selesai rekam')).click())
+    check('rekaman menjadi log', /rekaman-\d+\.csv/.test(await body()))
+    await click('Berhenti')
+    await click('Putar')
+    await wait(400)
+    check('playback rekaman', (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
+    await click('Log contoh')
+    await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
+    const box = await (await page.$('[data-testid="strips"]')).boundingBox()
+    await page.mouse.click(box.x + 152 + (box.width - 152) * 0.7, box.y + 40)
+    await wait(200)
+    const pos = Number(await page.$eval('input[aria-label="Posisi log"]', e => e.value))
+    check('klik grafik memindahkan posisi log', Math.abs(pos / 74900 - 0.7) < 0.02, pos)
+    await shot('dashboard-log')
+    await click('Editor', '[role=tablist]')
+    check('tracing mengikuti log', !!(await page.$('[data-trace="main"]')))
   },
 }
 

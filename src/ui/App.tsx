@@ -2,14 +2,16 @@ import { useEffect } from 'react'
 import { isDirty, useProject, type Tab } from '../store/project.ts'
 import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
+import { Dashboard } from './Dashboard.tsx'
 import { EditorPanel } from './EditorPanel.tsx'
 import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
+import { RtBar } from './RtBar.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { loadSampleProject } from './sample.ts'
 
 const TABS: [Tab, string][] = [
-  ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'],
+  ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'], ['dashboard', 'Dashboard'],
 ]
 const TOAST = { info: 'border-good', warn: 'border-warn', error: 'border-bad' }
 const TOAST_LABEL = { info: 'Info', warn: 'Peringatan', error: 'Error' }
@@ -75,9 +77,11 @@ export function App() {
             {tab === 'hex' && <HexView />}
             {tab === 'compare' && <ComparePanel />}
             {tab === 'checksum' && <ChecksumPanel />}
+            {tab === 'dashboard' && <Dashboard />}
           </div>
         </main>
       </div>
+      <RtBar />
       <ToastView />
     </div>
   )

@@ -23,12 +23,12 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Surface 3D interaktif dan grafik garis untuk tabel 1D
 
 ## Fase 4: Real-time & logging
-- [ ] ECU Simulator yang memakai map dari BIN
-- [ ] Web Serial: stream teks dan ELM327
-- [ ] Dashboard gauge dan grafik live
-- [ ] Map tracing
-- [ ] Rekam, impor/ekspor CSV, playback
-- [ ] Sample log bawaan
+- [x] ECU Simulator yang memakai map dari BIN
+- [x] Web Serial: stream teks dan ELM327
+- [x] Dashboard gauge dan grafik live
+- [x] Map tracing
+- [x] Rekam, impor/ekspor CSV, playback
+- [x] Sample log bawaan
 
 ## Fase 5: Integrasi & rilis
 - [ ] Sample project dimuat otomatis

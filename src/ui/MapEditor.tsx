@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
-import { applyOp, axisLabels, axisValues, interpolate, readGrid, stepCells, type CellOp } from '../core/table.ts'
+import { applyOp, axisLabels, axisValues, formatValue, interpolate, readGrid, stepCells, type CellOp } from '../core/table.ts'
 import type { XdfTable } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
 import { CurveChart } from './CurveChart.tsx'
 import { MapGrid } from './MapGrid.tsx'
 import { Surface3D } from './Surface3D.tsx'
+import { useTrace } from './useTrace.ts'
 
 const OPS: [CellOp, string][] = [['+', 'Tambah'], ['-', 'Kurangi'], ['*', 'Kali'], ['%', 'Persen (±)'], ['=', 'Isi nilai']]
 const VIEWS = { both: 'Keduanya', grid: 'Tabel', chart: 'Grafik' } as const
@@ -20,6 +21,7 @@ export function MapEditor({ item }: { item: XdfTable }) {
   const grid = useMemo(() => readGrid(bin, item.block, item.conv), [bin, item])
   const xs = useMemo(() => axisValues(bin, item.x), [bin, item])
   const ys = useMemo(() => axisValues(bin, item.y), [bin, item])
+  const { available, trace } = useTrace(item, grid, xs, ys)
   const { rows, cols } = item.block
   const flat = rows === 1 || cols === 1
   const ro = !!item.readOnlyReason
@@ -56,6 +58,8 @@ export function MapEditor({ item }: { item: XdfTable }) {
         <button className="btn" disabled={ro || h < 3} title="Pilih minimal 3 baris" onClick={() => interp('v')}>Interpolasi V</button>
         <button className="btn" disabled={ro || w < 2 || h < 2 || w * h < 6} title="Bilinear dari empat sudut pilihan" onClick={() => interp('both')}>Interpolasi 2D</button>
         <span className="num text-xs text-dim">{h}×{w} sel</span>
+        {trace && <span className="num text-xs text-accent">Aktif: {formatValue(trace.point.z, item.decimals)} {item.units}</span>}
+        {!available && <span className="text-xs text-dim">Tracing tidak tersedia: axis tabel tidak dikenali</span>}
         <div className="ml-auto flex gap-1">
           {(Object.keys(VIEWS) as (keyof typeof VIEWS)[]).map(v => (
             <button key={v} aria-pressed={view === v} className={`btn ${view === v ? 'btn-on' : ''}`} onClick={() => setView(v)}>{VIEWS[v]}</button>
@@ -65,16 +69,16 @@ export function MapEditor({ item }: { item: XdfTable }) {
       <div className={`flex min-h-0 flex-1 ${flat ? 'flex-col' : ''}`}>
         {view !== 'chart' && (
           <div className={`overflow-auto p-2 ${view === 'both' ? (flat ? 'shrink-0' : 'max-w-[68%] shrink-0') : 'flex-1'}`}>
-            <MapGrid item={item} bin={bin} grid={grid} trace={null} />
+            <MapGrid item={item} bin={bin} grid={grid} trace={trace?.cells ?? null} />
           </div>
         )}
         {view !== 'grid' && (
           <div className="min-h-0 min-w-0 flex-1 border-l border-line">
             {flat
-              ? <CurveChart values={grid.flat()} labels={axisLabels(bin, along)} decimals={item.decimals} live={null}
+              ? <CurveChart values={grid.flat()} labels={axisLabels(bin, along)} decimals={item.decimals} live={trace ? (along === item.y ? trace.row : trace.col) : null}
                   xTitle={`${along.label} (${along.units})`} yTitle={`${item.title} (${item.units})`}
                   selected={i => (along === item.y ? i >= rect.r0 && i <= rect.r1 : i >= rect.c0 && i <= rect.c1)} />
-              : <Surface3D item={item} grid={grid} xs={xs} ys={ys} rect={rect} live={null} />}
+              : <Surface3D item={item} grid={grid} xs={xs} ys={ys} rect={rect} live={trace?.point ?? null} />}
           </div>
         )}
       </div>
