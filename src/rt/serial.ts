@@ -1,4 +1,4 @@
-import { decodeObd, LineParser, OBD_PIDS } from './protocol.ts'
+import { decodeObd, LineParser, OBD_PIDS, type ObdPid } from './protocol.ts'
 import { emptySample, type DataSource, type Sample } from './types.ts'
 
 /** Aliran teks dua arah, dipisah dari Web Serial agar bisa diuji. */
@@ -65,11 +65,19 @@ export class StreamSource implements DataSource {
   }
 }
 
+class TimeoutError extends Error {}
+
+/** Timeout berturut-turut, tanpa satu pun jawaban di antaranya, sebelum adapter dianggap mati. */
+const MAX_TIMEOUTS = 4
+/** Putaran gagal berturut-turut sebelum satu PID berhenti diminta, supaya tidak memperlambat PID lain. */
+const MAX_MISSES = 3
+
 /** Adapter ELM327: minta PID OBD-II satu per satu. */
 export class ElmSource implements DataSource {
   private stopped = false
   private buffer = ''
   private closed = false
+  private timeouts = 0
   private wake: (() => void) | null = null
   private link: ByteLink
   private timeoutMs: number
@@ -95,31 +103,74 @@ export class ElmSource implements DataSource {
     while (!this.buffer.includes('>')) {
       if (this.closed) throw new Error('koneksi terputus')
       const left = deadline - now()
-      if (left <= 0) throw new Error(`adapter tidak menjawab "${cmd}"`)
-      await new Promise<void>(resolve => {
-        const timer = setTimeout(resolve, left)
-        this.wake = () => { clearTimeout(timer); resolve() }
-      })
-      this.wake = null
+      if (left <= 0) throw new TimeoutError(`adapter tidak menjawab "${cmd}"`)
+      await this.data(left)
     }
+    this.timeouts = 0
     return this.buffer
+  }
+
+  /** Tunggu data berikutnya, paling lama `ms`. */
+  private async data(ms: number) {
+    await new Promise<void>(resolve => {
+      const timer = setTimeout(resolve, ms)
+      this.wake = () => { clearTimeout(timer); resolve() }
+    })
+    this.wake = null
+  }
+
+  /**
+   * Setelah timeout, jawaban lama bisa datang terlambat dan tertukar dengan perintah berikutnya. CR menghentikan
+   * perintah yang masih berjalan (atau mengulang yang terakhir); semua keluarannya dibuang sampai adapter hening.
+   */
+  private async resync() {
+    await this.command('')
+    for (;;) {
+      this.buffer = ''
+      await this.data(this.timeoutMs / 10)
+      if (!this.buffer || this.closed) return
+    }
+  }
+
+  /** Minta satu PID dengan satu kali percobaan ulang. undefined = tetap timeout, null = tidak ada data. */
+  private async query(p: ObdPid, timeoutMs = this.timeoutMs): Promise<number | null | undefined> {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        return decodeObd(await this.command(`01${p.pid}`, timeoutMs), p)
+      } catch (e) {
+        this.tolerate(e)
+      }
+      try { await this.resync() } catch (e) { this.tolerate(e) }
+    }
+    return undefined
+  }
+
+  /** Teruskan error, kecuali timeout yang belum melewati batas. */
+  private tolerate(e: unknown) {
+    if (!(e instanceof TimeoutError) || ++this.timeouts >= MAX_TIMEOUTS) throw e
   }
 
   async start(emit: (s: Sample) => void, onEnd: (reason: string) => void) {
     void this.pump()
     for (const c of ['ATZ', 'ATE0', 'ATL0', 'ATS0', 'ATH0', 'ATSP0']) await this.command(c)
     // Permintaan pertama memicu pencarian protokol, jadi diberi waktu lebih lama.
-    let pids = []
+    let pids: ObdPid[] = []
     for (const p of OBD_PIDS) {
-      if (decodeObd(await this.command(`01${p.pid}`, this.timeoutMs * 5), p) !== null) pids.push(p)
+      if (typeof await this.query(p, this.timeoutMs * 5) === 'number') pids.push(p)
     }
     if (!pids.some(p => p.channel === 'rpm')) {
       throw new Error('ECU tidak memberi data RPM lewat OBD-II. Pastikan kontak ON; motor ini mungkin memakai protokol pabrikan.')
     }
+    const misses = new Map<ObdPid, number>()
     const loop = async () => {
       while (!this.stopped) {
         const s = emptySample(0)
-        for (const p of pids) s[p.channel] = decodeObd(await this.command(`01${p.pid}`), p)
+        for (const p of pids) {
+          const value = await this.query(p)
+          s[p.channel] = value ?? null
+          misses.set(p, value === undefined ? (misses.get(p) ?? 0) + 1 : 0)
+        }
+        pids = pids.filter(p => p.channel === 'rpm' || misses.get(p)! < MAX_MISSES)
         s.t = now()
         if (!this.stopped) emit(s)
       }

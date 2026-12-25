@@ -128,6 +128,74 @@ describe('serial', () => {
   })
 })
 
+describe('ElmSource saat timeout', () => {
+  const RPM = '410C1AF8\r\r>'
+  /** `mute(cmd, n)` menentukan apakah permintaan ke-n untuk perintah itu tidak dijawab. CR kosong menjawab prompt. */
+  async function run(mute: (cmd: string, n: number) => boolean, late?: (push: (v: string | null) => void, cmd: string) => void) {
+    const counts: Record<string, number> = {}
+    const got: Sample[] = []
+    const end = vi.fn()
+    const { link, push } = fakeLink(c => {
+      const n = counts[c] = (counts[c] ?? 0) + 1
+      if (mute(c, n)) { late?.(push, c); return null }
+      const answer = c === '' ? 'STOPPED\r\r>' : c.startsWith('AT') ? 'OK\r\r>' : c === '010C' ? RPM : c === '0111' ? '411180\r\r>' : 'NO DATA\r\r>'
+      // Asinkron seperti port sungguhan; jawaban seketika membuat loop polling tidak pernah memberi giliran ke timer.
+      setImmediate(() => push(answer))
+      return null
+    })
+    const src = new ElmSource(link, 40)
+    await src.start(s => got.push(s), end)
+    return { src, got, end, counts, push }
+  }
+
+  it('satu timeout diulang tanpa memutus sesi atau kehilangan nilai', async () => {
+    const { src, got, end } = await run((c, n) => c === '0111' && n === 2)
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(3))
+    await src.stop()
+    expect(end).not.toHaveBeenCalled()
+    expect(got.slice(0, 3).every(s => s.rpm === 1726 && s.tps !== null)).toBe(true)
+  })
+  it('jawaban terlambat dibuang sehingga tidak tertukar dengan PID berikutnya', async () => {
+    const { src, got, end } = await run((c, n) => c === '0111' && n === 2, push => setTimeout(() => push('411180\r\r>'), 41))
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(3))
+    await src.stop()
+    expect(end).not.toHaveBeenCalled()
+    expect(got.every(s => s.rpm === 1726 && s.tps !== null)).toBe(true)
+  })
+  it('PID yang terus timeout berhenti diminta, PID lain jalan terus', async () => {
+    const { src, got, end, counts } = await run((c, n) => c === '0111' && n > 1)
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(10), 3000)
+    await src.stop()
+    expect(end).not.toHaveBeenCalled()
+    expect(counts['0111']).toBe(1 + 3 * 2)
+    expect(got.every(s => s.rpm === 1726 && s.tps === null)).toBe(true)
+  })
+  it('timeout saat deteksi PID tidak menggagalkan koneksi', async () => {
+    const { src, got } = await run((c, n) => c === '010C' && n === 1)
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(0))
+    await src.stop()
+    expect(got[0].rpm).toBe(1726)
+  })
+  it('adapter yang diam total tetap dilaporkan sekali', async () => {
+    let dead = false
+    const { got, end } = await run(() => dead)
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(0))
+    dead = true
+    await vi.waitFor(() => expect(end).toHaveBeenCalledTimes(1), 2000)
+    expect(end.mock.calls[0][0]).toMatch(/tidak menjawab/)
+  })
+  it('koneksi putus langsung dilaporkan tanpa percobaan ulang', async () => {
+    let dead = false
+    const { got, end, counts, push } = await run(() => dead)
+    await vi.waitFor(() => expect(got.length).toBeGreaterThan(0))
+    dead = true
+    push(null)
+    await vi.waitFor(() => expect(end).toHaveBeenCalledTimes(1))
+    expect(end.mock.calls[0][0]).toMatch(/terputus/)
+    expect(counts['']).toBeUndefined()
+  })
+})
+
 describe('log', () => {
   const samples = Array.from({ length: 1000 }, (_, i) => ({ ...emptySample(i * 100), rpm: i === 500 ? 9999 : 3000, tps: i % 100 }))
   it('CSV bolak-balik tanpa kehilangan data', () => expect(parseCsv(toCsv(samples))).toEqual(samples))
