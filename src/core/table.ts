@@ -66,6 +66,24 @@ export function interpolate(grid: number[][], s: Rect, dir: 'h' | 'v' | 'both', 
   }))
 }
 
+/**
+ * Haluskan sel terpilih: tiap sel digeser sebesar `strength` (0..1) ke garis lurus antara tetangganya di arah X dan Y.
+ * Jarak axis diperhitungkan, jadi map yang sudah linear tidak berubah. Tetangga di luar pilihan ikut dibaca agar tepi
+ * pilihan menyatu; arah tanpa dua tetangga (tepi tabel) dilewati. null = sel tidak bernilai.
+ */
+export function smooth(grid: number[][], s: Rect, strength: number, xs?: number[], ys?: number[]): (number | null)[][] {
+  const between = (a: number | undefined, b: number | undefined, axis: number[] | undefined, i: number) =>
+    (a === undefined || b === undefined ? NaN : lerp(a, b, fractions(axis, i - 1, i + 1)[1]))
+  return Array.from({ length: s.r1 - s.r0 + 1 }, (_, i) => Array.from({ length: s.c1 - s.c0 + 1 }, (_, j) => {
+    const r = s.r0 + i
+    const c = s.c0 + j
+    const v = grid[r][c]
+    if (!Number.isFinite(v)) return null
+    const goals = [between(grid[r][c - 1], grid[r][c + 1], xs, c), between(grid[r - 1]?.[c], grid[r + 1]?.[c], ys, r)].filter(Number.isFinite)
+    return goals.length ? lerp(v, goals.reduce((a, b) => a + b, 0) / goals.length, strength) : v
+  }))
+}
+
 export interface WriteResult {
   patches: Patch[]
   /** Sel yang nilainya dibatasi rentang format. */

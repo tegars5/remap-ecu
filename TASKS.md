@@ -37,8 +37,8 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] README
 
 ## Fase 6: Prioritas menengah (#3)
-- [ ] Aturan tracking dan changelog
-- [ ] Checksum tanpa salinan array dan CRC berbasis tabel
-- [ ] `diffItems` inkremental
-- [ ] Map smoothing
-- [ ] Retry timeout ELM327
+- [x] Aturan tracking dan changelog
+- [x] Checksum tanpa salinan array dan CRC berbasis tabel
+- [x] `diffItems` inkremental
+- [x] Map smoothing
+- [x] Retry timeout ELM327

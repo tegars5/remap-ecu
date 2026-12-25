@@ -2,6 +2,13 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Prioritas menengah (#3)
+- Checksum dihitung langsung dari BIN dengan CRC berbasis tabel: 4 MB dari sekitar 550 ms menjadi 11–22 ms.
+- Compare hanya menghitung ulang item yang byte-nya berubah: 1.500 tabel dari sekitar 210 ms menjadi 6 ms.
+- Tombol **Haluskan** di map editor dengan tiga tingkat kekuatan, mengikuti jarak axis.
+- ELM327: PID yang timeout dicoba ulang dan jawaban terlambat dibuang. PID yang terus gagal dilewati; adapter yang diam total tetap dilaporkan.
+- Aturan tracking issue, tasks, dan changelog di `CLAUDE.md`.
+
 ## 2026-12-25: Perbaikan audit (PR #2)
 - XDF dan checksum sample tidak lagi menempel pada BIN pengguna.
 - Escape membatalkan ketikan, Enter menyimpan sekali, salin-tempel memakai presisi penuh.
