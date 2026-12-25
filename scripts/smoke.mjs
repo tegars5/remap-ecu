@@ -210,6 +210,29 @@ const scenarios = {
     await page.waitForSelector('[data-cell="2,2"]')
     check('sesi lama tidak muncul lagi setelah reset', (await cell(2, 2)) !== '4.200' && !(await body()).includes('(diubah)'))
   },
+  async afr({ page, shot, click, body, wait }) {
+    const at = (r, c) => page.evaluate((y, x) => document.querySelectorAll('[data-testid="afr-grid"] tbody tr')[y].querySelectorAll('td')[x].textContent, r, c)
+    await click('Compare', '[role=tablist]')
+    await click('Tukar')
+    await click('Log contoh')
+    await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
+    await click('Koreksi AFR', '[role=tablist]')
+    await page.waitForSelector('[data-marked]')
+    // Map stock sengaja dibuat 7% terlalu irit di 5000 rpm dan 7% terlalu kaya di 10000 rpm.
+    const [lean, rich] = [Number(await at(7, 5)), Number(await at(13, 15))]
+    check('usulan koreksi sesuai kesalahan map stock', Math.abs(lean - 7.5) < 0.5 && Math.abs(rich + 6.5) < 0.5, `${lean} ${rich}`)
+    await shot('afr')
+    await click('Fuel map baru')
+    const preview = await at(7, 5)
+    await click('Terapkan ke Fuel Map')
+    await wait(100)
+    check('koreksi diterapkan sesuai preview', (await at(7, 5)) === preview && /Koreksi AFR diterapkan ke \d+ sel/.test(await body()), await at(7, 5))
+    const locked = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Terapkan ke')).disabled)
+    check('log yang sama tidak bisa diterapkan dua kali', await locked())
+    await click('Undo')
+    await wait(50)
+    check('undo mengembalikan koreksi', !(await locked()) && !(await body()).includes('(diubah)'))
+  },
   async files({ page, click, cell, body, wait }) {
     const out = resolve('.smoke/demo-stock-edit.bin')
     rmSync(out, { force: true })

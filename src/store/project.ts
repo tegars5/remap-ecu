@@ -5,7 +5,7 @@ import { cellAtOffset, writeCells, type Rect } from '../core/table.ts'
 import type { ChecksumDef, Patch, XdfDefinition, XdfItem } from '../core/types.ts'
 import { parseXdf } from '../core/xdf.ts'
 
-export type Tab = 'editor' | 'hex' | 'compare' | 'checksum' | 'dashboard'
+export type Tab = 'editor' | 'hex' | 'compare' | 'checksum' | 'dashboard' | 'afr'
 export interface Toast { kind: 'info' | 'warn' | 'error'; text: string; key: number }
 
 interface HistoryEntry { label: string; forward: Patch[]; backward: Patch[] }

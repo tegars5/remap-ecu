@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useProject, type Tab } from '../store/project.ts'
 import { hasUnsavedLog, useRt } from '../store/rt.ts'
+import { AfrPanel } from './AfrPanel.tsx'
 import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
@@ -13,7 +14,7 @@ import { Toolbar } from './Toolbar.tsx'
 import { hasUnsavedEdits, startSession } from './session.ts'
 
 const TABS: [Tab, string][] = [
-  ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'], ['dashboard', 'Dashboard'],
+  ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'], ['dashboard', 'Dashboard'], ['afr', 'Koreksi AFR'],
 ]
 const TOAST = { info: 'border-good', warn: 'border-warn', error: 'border-bad' }
 const TOAST_LABEL = { info: 'Info', warn: 'Peringatan', error: 'Error' }
@@ -82,6 +83,7 @@ export function App() {
               {tab === 'compare' && <ComparePanel />}
               {tab === 'checksum' && <ChecksumPanel />}
               {tab === 'dashboard' && <Dashboard />}
+              {tab === 'afr' && <AfrPanel />}
             </ErrorBoundary>
           </div>
         </main>
