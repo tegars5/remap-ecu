@@ -1,25 +1,13 @@
 // Uji alur utama di Chrome/Edge headless terhadap hasil `npm run build`, atau server development dengan `--dev`.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import puppeteer from 'puppeteer-core'
-import { createServer, preview } from 'vite'
 import { parseSRecord, toImage, toSRecord } from '../src/core/hexFormats.ts'
-
-const executablePath = [
-  process.env.CHROME_PATH,
-  'C:/Program Files/Google/Chrome/Application/chrome.exe',
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  '/usr/bin/google-chrome', '/usr/bin/chromium',
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-].find(p => p && existsSync(p))
-if (!executablePath) throw new Error('Chrome/Edge tidak ditemukan. Atur CHROME_PATH.')
+import { GUIDE_KEY, launch, serve } from './browser.mjs'
 
 mkdirSync('.smoke', { recursive: true })
-const server = process.argv.includes('--dev')
-  ? await (await createServer({ server: { port: 4180 } })).listen()
-  : await preview({ preview: { port: 4179 } })
-const url = server.resolvedUrls.local[0]
-const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--enable-unsafe-swiftshader', '--window-size=1440,900'] })
+const server = await serve(4179, process.argv.includes('--dev'))
+const { url } = server
+const browser = await launch()
 const errors = []
 let failed = 0
 const check = (name, ok, info = '') => {
@@ -45,6 +33,7 @@ async function open(name) {
   page.on('pageerror', e => errors.push(`${name}: ${e.stack ?? e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`) })
   page.setDefaultTimeout(10000)
+  if (name !== 'guide') await page.evaluateOnNewDocument(k => localStorage.setItem(k, '1'), GUIDE_KEY)
   await page.goto(url)
   await page.waitForSelector('[data-cell="0,0"]')
   return {
@@ -62,6 +51,24 @@ async function open(name) {
 }
 
 const scenarios = {
+  async guide({ page, shot, click, body, wait }) {
+    const isOpen = () => page.evaluate(() => !!document.querySelector('dialog[open]'))
+    await page.waitForSelector('dialog[open]')
+    check('panduan tampil untuk pengunjung baru', (await body()).includes('Jangan flash sample ke motor'))
+    check('fokus awal di tombol mulai', (await page.evaluate(() => document.activeElement.textContent)) === 'Mulai mencoba')
+    await shot('guide')
+    await click('Mulai mencoba')
+    check('panduan bisa ditutup', !(await isOpen()))
+    await page.reload()
+    await page.waitForSelector('[data-cell="0,0"]')
+    await wait(500)
+    check('panduan tidak muncul lagi', !(await isOpen()))
+    await click('Panduan', 'header')
+    check('panduan bisa dibuka lagi', await isOpen())
+    await page.keyboard.press('Escape')
+    await wait(100)
+    check('Escape menutup panduan', !(await isOpen()))
+  },
   async editor({ page, shot, click, cell, body, wait }) {
     check('sample dimuat otomatis', (await body()).includes('demo-tuned.bin'))
     check('checksum sample valid', (await body()).includes('Checksum: valid'))
@@ -275,6 +282,7 @@ const scenarios = {
     check('Shift+klik memperluas rentang', (await range()).includes('(512 byte)'), await range())
     await click('Buat Parameter dari Pilihan')
     await page.waitForSelector('dialog[open]')
+    check('fokus awal di judul', (await page.evaluate(() => document.activeElement.ariaLabel)) === 'Judul')
     const value = l => page.$eval(`dialog [aria-label="${l}"]`, e => e.value)
     check('alamat, ukuran, dan dimensi ditebak', [await value('Alamat data'), await value('Ukuran data'), await value('Baris'), await value('Kolom')].join() === '0x1100,16,16,16')
     await fill('Judul', 'Fuel °Uji')

@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import { blockFits, hex, minMax, readRaw } from '../core/binary.ts'
 import { formatValue, readFlag, readGrid } from '../core/table.ts'
 import type { XdfItem, XdfTable } from '../core/types.ts'
@@ -8,6 +8,7 @@ import { blankXdf, useProject } from '../store/project.ts'
 import { heat } from './colors.ts'
 import { fromForm, toForm, type AxisForm, type DataForm, type DraftForm } from './draftForm.ts'
 import { StaticGrid } from './StaticGrid.tsx'
+import { useModal } from './useModal.ts'
 
 const KINDS: Record<ItemDraft['kind'], string> = { table: 'Tabel', scalar: 'Scalar', flag: 'Flag' }
 const AXIS_KINDS: Record<AxisDraft['kind'], string> = {
@@ -112,13 +113,11 @@ function DraftEditor({ id, draft: initial }: { id: string | null; draft: ItemDra
   const def = useProject(s => s.def)
   const [form, setForm] = useState<DraftForm>(() => toForm(initial))
   const [failure, setFailure] = useState('')
-  const box = useRef<HTMLDialogElement>(null)
+  const box = useModal()
   const set = (f: Partial<DraftForm>) => { setFailure(''); setForm(old => ({ ...old, ...f })) }
   const start = useMemo(() => toForm(initial), [initial])
   const changed = JSON.stringify(form) !== JSON.stringify(start)
   const categories = useMemo(() => [...new Set(def?.items.flatMap(i => i.categories))], [def])
-
-  useEffect(() => { box.current?.showModal?.() }, [])
 
   const base = useMemo(() => xdfText || blankXdf(useProject.getState()), [xdfText])
   const alone = useMemo(() => isolateItem(base, id), [base, id])
@@ -155,7 +154,7 @@ function DraftEditor({ id, draft: initial }: { id: string | null; draft: ItemDra
                 {(Object.keys(KINDS) as ItemDraft['kind'][]).map(k => <option key={k} value={k}>{KINDS[k]}</option>)}
               </select>
             </Field>
-            <Field label="Judul"><input className="field w-64" aria-label="Judul" autoFocus value={form.title} onChange={e => set({ title: e.target.value })} /></Field>
+            <Field label="Judul"><input className="field w-64" aria-label="Judul" data-focus value={form.title} onChange={e => set({ title: e.target.value })} /></Field>
             <Field label="Kategori (pisahkan dengan titik koma)">
               <input className="field w-56" aria-label="Kategori" list="draft-categories" value={form.categories} onChange={e => set({ categories: e.target.value })} />
               <datalist id="draft-categories">{categories.map(c => <option key={c} value={c} />)}</datalist>

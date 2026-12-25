@@ -2,6 +2,8 @@
   "name": "remap-ecu",
   "private": true,
   "version": "1.0.0",
+  "license": "MIT",
+  "homepage": "https://tegars5.github.io/remap-ecu/",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,7 +12,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "samples": "node scripts/generate-samples.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "media": "node scripts/media.mjs"
   },
   "dependencies": {
     "plotly.js-gl3d-dist-min": "^4.4.0",
@@ -25,6 +28,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/w3c-web-serial": "^1.0.9",
     "@vitejs/plugin-react": "^6.4.0",
+    "gifenc": "^1.0.3",
     "jsdom": "^31.3.0",
     "puppeteer-core": "^25.19.0",
     "tailwindcss": "^4.3.5",

@@ -6,6 +6,7 @@ import { decodeXdf } from '../core/xdfText.ts'
 import { isDirty, isXdfDirty, useProject } from '../store/project.ts'
 import { useSession } from '../store/session.ts'
 import { confirmDiscard, exportBin, exportXdf, IMAGE_FILES, openWith, readBytes, readImage } from './files.ts'
+import { openGuide } from './Guide.tsx'
 import { loadSampleProject } from './sample.ts'
 import { resetSession } from './session.ts'
 
@@ -67,6 +68,7 @@ export function Toolbar() {
           {s.xdfName && ` · ${s.xdfName}`}{s.xdfDirty && <span className="text-accent"> (XDF diubah)</span>}
         </span>
         <SessionStatus />
+        <button className="btn" onClick={openGuide}>Panduan</button>
         <ChecksumBadge />
       </div>
     </header>

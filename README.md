@@ -1,127 +1,101 @@
-# Remap ECU Motor
+# Remap ECU
 
-Aplikasi web lokal bergaya TunerPro RT untuk membaca, mengedit, membandingkan, dan menganalisis file binary ECU motor.
-Semua data diproses di browser; tidak ada file yang dikirim ke server.
+[![CI](https://github.com/tegars5/remap-ecu/actions/workflows/ci.yml/badge.svg)](https://github.com/tegars5/remap-ecu/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-> **Peringatan:** sample project adalah ECU fiktif. Jangan flash ke motor. Untuk ECU sungguhan, simpan dump asli
-> dan verifikasi hasil remap di dyno dengan wideband AFR. Aplikasi ini tidak melakukan flashing.
+**[Live demo](https://tegars5.github.io/remap-ecu/)** · [Bahasa Indonesia](README.id.md)
 
-## Menjalankan
+A motorcycle ECU map editor that runs entirely in the browser, inspired by TunerPro RT. Open a firmware dump, edit its fuel and
+ignition maps in 3D, watch a simulated engine drive through them, and turn a data log into fuel corrections.
+No files are uploaded; there is no server.
 
-Butuh Node.js 22.18 atau lebih baru (diuji dengan Node 24).
+![Editing a fuel map, tracing the simulated engine, the live dashboard, AFR analysis, and defining a new map from raw bytes](docs/media/demo.gif)
+
+The demo opens with a fictional ECU, so you can try everything without a bike or a cable. The interface is in Indonesian.
+
+> **Do not flash the sample files to a motorcycle.** Edits to a real ECU must be verified on a dyno with a wideband AFR sensor.
+> This app does not flash or dump ECUs.
+
+## What it does
+
+| | |
+|---|---|
+| **Map editor** | Heatmap grid and 3D surface, bulk math, axis-aware interpolation and smoothing, spreadsheet copy and paste, undo and redo |
+| **XDF support** | Reads TunerPro definition files, including per-cell equations and linked variables. A visual builder creates and edits definitions |
+| **File formats** | BIN, Intel HEX, and Motorola S-Record, with per-record checksum validation |
+| **Hex viewer** | Selection syncs both ways with the map. Select raw bytes and the app guesses data type and dimensions |
+| **Compare and checksums** | Per-parameter diff against a reference file. Sum, XOR, and CRC checksums are corrected on export |
+| **Real time** | Engine simulator, Web Serial (text streams and ELM327), live cell tracing, recording, CSV import, and playback |
+| **AFR correction** | Bins a log into fuel map cells, filters out unreliable samples, and proposes capped corrections you review before applying |
+
+| Live tracing | Dashboard |
+|---|---|
+| ![Fuel map with the active cells highlighted during a dyno pull](docs/media/tracing.png) | ![Gauges and live charts](docs/media/dashboard.png) |
+| **AFR correction** | **XDF builder** |
+| ![Suggested fuel changes per cell](docs/media/afr.png) | ![Defining a table with a live preview of its values](docs/media/builder.png) |
+
+## Try it in two minutes
+
+1. In **Fuel Map**, drag over some cells, keep `%`, type `5`, and press **Terapkan** (Apply).
+2. In the bottom bar choose **Dyno pull** and press **Mulai** (Start). The cells the engine is using light up.
+   The simulator runs on the map you are editing, so adding fuel lowers the AFR.
+3. In **Compare**, press **Tukar** (Swap) to work on the stock map, then press **Log contoh** (Sample log).
+   **Koreksi AFR** (AFR correction) finds the fueling errors planted in it.
+4. **Ekspor BIN** (Export BIN) fixes the checksum and downloads a new file.
+
+## Engineering decisions
+
+- **Bytes are the single source of truth.** The firmware image is immutable in the store, and every change goes through one `commit()`
+  as a patch. Physical values are always recomputed from bytes, so the grid, 3D view, hex view, and undo history cannot drift apart.
+- **Never guess.** XDF has no formal public specification. When an equation is ambiguous or cannot be inverted, the parameter becomes
+  read-only with a reason, because a wrong value could damage an engine.
+- **No `eval`.** Equations from untrusted files go through a small hand-written parser and compiler with cycle and depth limits.
+- **Lossless XDF edits.** The builder patches the original XML tree and writes only what changed, so elements the app does not
+  understand survive a round trip.
+- **Pure core.** Parsing, conversions, checksums, and analysis do not depend on React or the store.
+- **Measure, then optimize.** Typing in the definition dialog on a 1,500-table XDF took about 2.5 s per keystroke. Profiling pointed to
+  repeated equation inversion and full-file previews; it now takes about 20 ms.
+
+```
+src/core/    pure logic: binary, equations, XDF, file formats, checksums, diff
+src/rt/      real time: simulator, serial protocols, logs, tracing, AFR analysis
+src/store/   Zustand state, undo history, IndexedDB autosave
+src/ui/      React components
+```
+
+**Stack:** React 19, TypeScript, Zustand, Vite, Tailwind CSS, Plotly (3D only, loaded on demand), Vitest, Puppeteer.
+
+## Quality
+
+Every push runs the unit tests, the type-checked production build, and an end-to-end browser test of that build. `main` is published
+to GitHub Pages only when all of them pass.
+
+The parser was also checked against 23 public XDF files. Values have **not** yet been compared side by side with TunerPro, and the
+serial connection has only been tested against simulated devices.
+
+## Run it locally
+
+Requires Node.js 22.18 or later.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample project dimuat otomatis.
-
-| Perintah | Fungsi |
+| Command | Purpose |
 |---|---|
-| `npm run test` | Unit test |
-| `npm run build` | Type-check dan build ke `dist/` |
-| `npm run preview` | Jalankan hasil build |
-| `npm run smoke` | Uji alur utama di Chrome/Edge headless (jalankan build dulu) |
-| `npm run samples` | Buat ulang file di `public/samples/` |
+| `npm run test` | Unit tests |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run smoke` | End-to-end test in headless Chrome or Edge (build first) |
+| `npm run media` | Regenerate the GIF and screenshots above (build first) |
 
-## Coba dalam dua menit
+Web Serial needs desktop Chrome or Edge.
 
-1. Pilih **Fuel Map**, drag beberapa sel, pilih `%`, isi `5`, lalu **Terapkan**.
-2. Pilih **Dyno pull** di bar bawah dan tekan **Mulai**. Sel aktif disorot oranye di tabel dan grafik 3D.
-   Pada sample project, simulator memakai map yang sedang diedit, jadi menambah bahan bakar akan menurunkan AFR.
-   Untuk BIN lain, simulator memakai kalibrasi bawaan.
-3. Buka **Dashboard** untuk gauge dan grafik live. Tekan **Rekam**, lalu **Selesai rekam** dan **Putar**.
-4. Tekan **Log contoh** untuk log motor stock; klik grafik untuk melompat ke waktu tertentu.
-5. Buka **Compare** untuk melihat perbedaan tuned dan stock.
-6. **Ekspor BIN** mengoreksi checksum lalu mengunduh file baru. File asli tidak ditimpa.
+## Documentation
 
-Saat Anda membuka BIN sendiri, XDF dan checksum sample dilepas; buka XDF yang cocok setelahnya.
+The [full user guide](README.id.md), [requirements](PRD.md), [architecture rules](CLAUDE.md), [design system](DESIGN.md), and
+[changelog](CHANGELOG.md) are in Indonesian.
 
-## Sesi otomatis
+## License
 
-BIN yang sedang diedit, BIN referensi, XDF, dan pengaturan checksum disimpan otomatis di browser ini (IndexedDB) dan
-pulih saat halaman dibuka lagi. Riwayat undo dan rekaman log tidak ikut disimpan. Jika aplikasi dibuka di dua tab, tab yang
-terakhir menyimpan yang dipulihkan. **Reset sesi** menghapusnya dan memulai ulang dari sample; pakai ini di komputer bersama.
-Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
-
-## Format file
-
-- **Buka BIN** dan **Buka referensi** menerima BIN, Intel HEX (`.hex`), dan Motorola S-Record (`.s19`, `.s28`, `.s37`, `.srec`, `.mot`).
-  Format dikenali dari isinya. File dengan checksum record yang salah atau yang terpotong ditolak.
-- Jika data HEX tidak mulai dari alamat 0, aplikasi menanyakan alamat yang menjadi offset 0. Isi sesuai BIN yang dipakai XDF Anda.
-- Pilih format di samping **Ekspor BIN**. Alamat, celah, dan alamat mulai program dari file asal dipertahankan; celah tampil sebagai `FF`.
-- XDF dibaca sebagai UTF-8, UTF-16, atau Windows-1252 (file lama).
-
-## Pintasan di tabel
-
-| Tombol | Aksi |
-|---|---|
-| Panah, Shift+panah | Pindah, perluas pilihan |
-| Angka lalu Enter | Isi semua sel terpilih |
-| Enter / F2 | Edit sel |
-| Escape | Batalkan ketikan |
-| PageUp / PageDown | Naik/turun satu langkah raw |
-| Ctrl+A, Ctrl+C, Ctrl+V | Pilih semua, salin, tempel (kompatibel spreadsheet) |
-| Ctrl+Z, Ctrl+Y | Undo, redo |
-
-Di hex viewer, klik byte lalu ketik dua digit hex. Drag, Shift+klik, atau Shift+panah memilih rentang byte.
-
-Tombol **Haluskan** meredam lonjakan pada sel terpilih dengan mengikuti jarak axis. Sel di ujung tabel dipertahankan
-ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
-
-## Membuat dan mengedit definisi XDF
-
-1. Buka BIN, lalu pilih rentang byte sebuah tabel di tab **Hex** dan tekan **Buat Parameter dari Pilihan**. Bisa juga lewat
-   **Tambah** di daftar parameter.
-2. Periksa tebakan alamat, ukuran, dan dimensinya lewat preview. Data yang benar biasanya tampak halus; angka yang melompat-lompat
-   berarti alamat, urutan byte, atau jumlah kolomnya salah.
-3. Isi judul, persamaan (`X` = nilai raw), satuan, dan axis. Beri satuan seperti `RPM` dan `TPS %` agar tracing mengenali axis.
-4. Simpan. **Ubah definisi** dan **Hapus definisi** ada di atas editor, dan semuanya bisa di-undo.
-5. **Ekspor XDF** mengunduh hasilnya. Alamat di form adalah offset di file BIN; base offset XDF dihitung otomatis.
-
-Mengedit XDF yang sudah ada hanya mengubah bagian yang Anda ganti. Persamaan per-sel dan axis tertaut dipertahankan kecuali Anda
-menggantinya. Jika checksum diatur lewat tab **Checksum**, pengaturannya ikut disimpan sebagai elemen khusus aplikasi ini.
-Hasil ekspor mengikuti struktur file TunerPro, tetapi belum diuji langsung di TunerPro.
-
-## Koreksi AFR dari log
-
-Tab **Koreksi AFR** memetakan AFR dari log ke sel fuel map, membandingkannya dengan tabel AFR Target (atau nilai tetap),
-lalu mengusulkan perubahan bahan bakar dalam persen. Lihat hasilnya di **Fuel map baru** sebelum menekan **Terapkan**.
-
-- Sampel diabaikan saat mesin dingin, gas berubah cepat, atau bahan bakar diputus (deselerasi, limiter), termasuk jeda sesudahnya.
-- Sel dengan sampel kurang tidak dikoreksi, dan koreksi dibatasi ±10% (bisa diubah, paling besar ±25%).
-- Log harus direkam dengan fuel map yang sedang dibuka. Koreksi closed loop O2 sebaiknya nonaktif, karena ECU menutupi kesalahan map.
-- Satu log hanya bisa diterapkan sekali. Rekam log baru untuk memeriksa hasilnya, lalu ulangi bila perlu.
-- Keterlambatan pembacaan sensor wideband belum dikompensasi; hasil terbaik didapat dari putaran dan bukaan gas yang ditahan stabil.
-
-Untuk mencoba dengan sample: tekan **Tukar** di Compare agar map stock menjadi BIN kerja, lalu buka **Log contoh**.
-
-## Data dari perangkat
-
-Web Serial butuh Chrome atau Edge desktop, lewat `localhost` atau HTTPS.
-
-- **Stream teks**: perangkat mengirim satu baris per sampel, misalnya `rpm=3000,tps=12.5,afr=13.2,ect=85`,
-  JSON `{"rpm":3000,"tps":12.5}`, atau CSV dengan baris header.
-- **ELM327**: membaca PID OBD-II standar. Banyak motor memakai protokol pabrikan sehingga tidak menjawab PID ini.
-  PID yang timeout dicoba ulang; jika terus gagal, hanya PID itu yang dilewati.
-  AFR hanya tampil jika ECU menyediakan sensor wideband (PID 34).
-
-Kedua mode diuji dengan koneksi tiruan, belum dengan adapter dan motor sungguhan.
-
-Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom seperti `rpm`, `tps`, `afr`, `ect`.
-
-## Batasan XDF
-
-- Persamaan per-sel, per-baris, dan per-kolom didukung, begitu juga variabel tertaut (`link` ke constant atau flag, `address` 8-bit)
-  dan fungsi `CELL`, `THIS`, `THAT`, `ROW`, `COL`, `INDEX`.
-- Tabel yang selnya dihitung dari sel lain (misalnya axis kumulatif Bosch Motronic) tampil dengan nilai benar tetapi read-only.
-- Persamaan yang artinya tidak pasti tidak ditebak: itemnya tampil sebagai nilai raw dan read-only, dengan alasannya di daftar peringatan.
-- `XDFFUNCTION` dan skema XDF lama versi 0.50 belum dibaca; itemnya dilewati dengan peringatan.
-- Plugin checksum TunerPro (`.dll`) tidak bisa dijalankan. Pilih algoritma dan region secara manual di tab **Checksum**.
-  Jika checksum belum diatur, ekspor tetap berjalan dengan peringatan.
-- Tracing butuh axis yang dikenali dari judul atau satuannya: RPM, TPS, coolant, atau tegangan aki.
-
-## Dokumen
-
-[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md) · [Changelog](CHANGELOG.md)
+[MIT](LICENSE)
