@@ -35,7 +35,7 @@ export function MapEditor({ item }: { item: XdfTable }) {
     writeValues(`${op} ${n}`, item, rect.r0, rect.c0, values)
   }
   const interp = (dir: 'h' | 'v' | 'both') =>
-    writeValues(`Interpolasi ${dir}`, item, rect.r0, rect.c0, interpolate(grid, rect, dir))
+    writeValues(`Interpolasi ${dir}`, item, rect.r0, rect.c0, interpolate(grid, rect, dir, xs, ys))
   const step = (dir: 1 | -1) =>
     writeValues('Langkah', item, rect.r0, rect.c0, stepCells(bin, item.block, item.conv, rect, dir))
 
@@ -54,9 +54,9 @@ export function MapEditor({ item }: { item: XdfTable }) {
         <button className="btn" disabled={ro} title="Naik satu langkah raw (PageUp)" onClick={() => step(1)}>Naik</button>
         <button className="btn" disabled={ro} title="Turun satu langkah raw (PageDown)" onClick={() => step(-1)}>Turun</button>
         <span className="h-5 border-l border-line" />
-        <button className="btn" disabled={ro || w < 3} title="Pilih minimal 3 kolom" onClick={() => interp('h')}>Interpolasi H</button>
-        <button className="btn" disabled={ro || h < 3} title="Pilih minimal 3 baris" onClick={() => interp('v')}>Interpolasi V</button>
-        <button className="btn" disabled={ro || w < 2 || h < 2 || w * h < 6} title="Bilinear dari empat sudut pilihan" onClick={() => interp('both')}>Interpolasi 2D</button>
+        <button className="btn" disabled={ro || w < 3} title="Mengikuti jarak axis X; pilih minimal 3 kolom" onClick={() => interp('h')}>Interpolasi H</button>
+        <button className="btn" disabled={ro || h < 3} title="Mengikuti jarak axis Y; pilih minimal 3 baris" onClick={() => interp('v')}>Interpolasi V</button>
+        <button className="btn" disabled={ro || w < 2 || h < 2 || w * h < 6} title="Bilinear dari empat sudut pilihan, mengikuti jarak axis" onClick={() => interp('both')}>Interpolasi 2D</button>
         <span className="num text-xs text-dim">{h}×{w} sel</span>
         {trace && <span className="num text-xs text-accent">Aktif: {formatValue(trace.point.z, item.decimals)} {item.units}</span>}
         {!available && <span className="text-xs text-dim">Tracing tidak tersedia: axis tabel tidak dikenali</span>}

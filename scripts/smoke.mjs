@@ -80,7 +80,14 @@ const scenarios = {
     check('operasi % pada pilihan', Math.abs(Number(await cell(5, 6)) - v * 1.02) < 0.005)
     const ends = [Number(await cell(5, 4)), Number(await cell(5, 8))]
     await click('Interpolasi H')
-    check('interpolasi horizontal', Math.abs(Number(await cell(5, 6)) - (ends[0] + ends[1]) / 2) < 0.006)
+    // Kolom 4, 6, dan 8 berada di TPS 12, 20, dan 30.
+    check('interpolasi horizontal', Math.abs(Number(await cell(5, 6)) - (ends[0] + (ends[1] - ends[0]) * (20 - 12) / (30 - 12))) < 0.006)
+
+    const kept = await cell(2, 2)
+    await page.click('[data-cell="2,2"]')
+    await page.keyboard.type('9.9')
+    await page.keyboard.press('Escape')
+    check('Escape membatalkan ketikan', (await cell(2, 2)) === kept, await cell(2, 2))
   },
   async panels({ page, shot, click, body, wait }) {
     await click('Rev Limiter', 'nav')
@@ -128,8 +135,11 @@ const scenarios = {
     await click('Putar')
     await wait(400)
     check('playback rekaman', (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
+    let asked = ''
+    page.once('dialog', d => { asked = d.message(); void d.accept() })
     await click('Log contoh')
     await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
+    check('rekaman yang belum diekspor meminta konfirmasi', asked.includes('Rekaman belum diekspor'), asked)
     const box = await (await page.$('[data-testid="strips"]')).boundingBox()
     await page.mouse.click(box.x + 152 + (box.width - 152) * 0.7, box.y + 40)
     await wait(200)
@@ -152,6 +162,8 @@ const scenarios = {
     }
     await upload('Buka BIN', 'public/samples/demo-stock.bin')
     check('BIN dibuka dari disk', (await body()).includes('demo-stock.bin'))
+    check('XDF sample dilepas dari BIN pengguna', !(await page.$('[data-cell]')) && (await body()).includes('Checksum: belum diatur'))
+    await upload('Buka XDF', 'public/samples/demo.xdf')
     await upload('Buka XDF', '.smoke/rusak.xdf')
     check('XDF rusak ditolak dengan pesan', /Error: Gagal membuka rusak\.xdf/.test(await body()))
     check('project tetap utuh setelah XDF gagal', !!(await cell(0, 0)))

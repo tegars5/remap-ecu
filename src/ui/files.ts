@@ -1,4 +1,6 @@
-import { isDirty, useProject } from '../store/project.ts'
+import type { ChecksumDef } from '../core/types.ts'
+import { isDirty, useProject, type Toast } from '../store/project.ts'
+import { hasUnsavedLog, useRt } from '../store/rt.ts'
 
 const MAX_BYTES = 32 * 1024 * 1024
 
@@ -39,6 +41,18 @@ export const readBytes = async (f: File) => new Uint8Array(await f.arrayBuffer()
 export const confirmDiscard = () =>
   !isDirty(useProject.getState()) || window.confirm('Perubahan pada BIN belum diekspor. Lanjutkan dan buang perubahan?')
 
+export const confirmDiscardLog = () =>
+  !hasUnsavedLog(useRt.getState()) || window.confirm('Rekaman belum diekspor ke CSV. Lanjutkan dan buang rekaman?')
+
+/** Pesan setelah ekspor; "sudah dikoreksi" hanya jika semua checksum punya algoritma. */
+export function exportNotice(name: string, checksums: ChecksumDef[], auto: boolean): Pick<Toast, 'kind' | 'text'> {
+  const unset = checksums.filter(c => !c.algorithm).length
+  if (unset === checksums.length) return { kind: 'warn', text: `${name} diekspor TANPA koreksi checksum karena algoritmanya belum diatur` }
+  if (!auto) return { kind: 'warn', text: `${name} diekspor; koreksi checksum otomatis sedang nonaktif` }
+  if (unset) return { kind: 'warn', text: `${name} diekspor, tetapi ${unset} dari ${checksums.length} checksum TIDAK dikoreksi karena algoritmanya belum diatur` }
+  return { kind: 'info', text: `${name} diekspor, checksum sudah dikoreksi` }
+}
+
 export function exportBin() {
   const s = useProject.getState()
   if (!s.bin) return
@@ -47,8 +61,6 @@ export function exportBin() {
   const name = `${binName.replace(/\.bin$/i, '').replace(/-edit$/, '')}-edit.bin`
   download(name, bin as Uint8Array<ArrayBuffer>)
   markSaved()
-  const known = checksums.some(c => c.algorithm)
-  if (!known) notify('warn', `${name} diekspor TANPA koreksi checksum karena algoritmanya belum diatur`)
-  else if (!s.autoChecksum) notify('warn', `${name} diekspor; koreksi checksum otomatis sedang nonaktif`)
-  else notify('info', `${name} diekspor, checksum sudah dikoreksi`)
+  const { kind, text } = exportNotice(name, checksums, s.autoChecksum)
+  notify(kind, text)
 }

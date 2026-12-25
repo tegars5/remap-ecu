@@ -17,6 +17,8 @@ interface RtState {
   recording: boolean
   recordedCount: number
   log: Log | null
+  /** Log berasal dari rekaman yang belum diekspor. */
+  logUnsaved: boolean
   playing: boolean
   speed: number
   position: number
@@ -29,6 +31,7 @@ interface RtState {
   stop: () => Promise<void>
   startRecording: () => void
   stopRecording: () => void
+  markLogSaved: () => void
   loadLog: (log: Log) => void
   openCsv: (text: string, name: string) => void
   play: () => void
@@ -61,7 +64,7 @@ export function currentSimMaps(): SimMaps {
 
 export const useRt = create<RtState>()((set, get) => ({
   status: 'idle', latest: null, buffer: [], recording: false, recordedCount: 0,
-  log: null, playing: false, speed: 1, position: 0, tracing: true, simMode: 'street', manualTps: 20,
+  log: null, logUnsaved: false, playing: false, speed: 1, position: 0, tracing: true, simMode: 'street', manualTps: 20,
 
   startLive: async make => {
     await get().stop()
@@ -126,19 +129,22 @@ export const useRt = create<RtState>()((set, get) => ({
     set({ recording: false })
     if (samples.length < 2) return
     const stamp = new Date().toLocaleTimeString('sv').replaceAll(':', '')
-    set({ log: { name: `rekaman-${stamp}.csv`, samples: rebase(samples) }, position: 0 })
+    set({ log: { name: `rekaman-${stamp}.csv`, samples: rebase(samples) }, logUnsaved: true, position: 0 })
     useProject.getState().notify('info', `${samples.length} sampel direkam. Putar ulang atau ekspor lewat bar bawah.`)
   },
 
+  markLogSaved: () => set({ logUnsaved: false }),
   loadLog: log => {
     void get().stop()
-    set({ log, position: 0, status: 'playback', latest: log.samples[0] })
+    set({ log, logUnsaved: false, position: 0, status: 'playback', latest: log.samples[0] })
   },
   openCsv: (text, name) => get().loadLog({ name, samples: parseCsv(text) }),
   play: () => {
-    const { log, status } = get()
-    if (!log) return
+    const { status } = get()
+    if (!get().log) return
     if (status === 'live' || status === 'connecting') void get().stop()
+    // Dibaca setelah stop(): rekaman yang sedang berjalan menjadi log baru.
+    const log = get().log!
     clearInterval(ticker)
     get().seek(get().position >= logDuration(log) ? 0 : get().position)
     set({ playing: true })
@@ -166,6 +172,9 @@ export const useRt = create<RtState>()((set, get) => ({
   setSimMode: simMode => { sim.mode = simMode; set({ simMode }) },
   setManualTps: manualTps => { sim.manualTps = manualTps; set({ manualTps }) },
 }))
+
+/** Ada rekaman yang hilang jika log diganti atau halaman ditutup. */
+export const hasUnsavedLog = (s: Pick<RtState, 'recording' | 'logUnsaved'>) => s.recording || s.logUnsaved
 
 /** Sampel untuk jejak tracing: 10 detik terakhir dari data live atau posisi playback. */
 export function recentSamples(s: Pick<RtState, 'status' | 'log' | 'position' | 'buffer' | 'latest'>, ms = 10_000): Sample[] {

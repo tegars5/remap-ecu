@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { verifyChecksum } from '../core/checksum.ts'
 import { isDirty, useProject } from '../store/project.ts'
 import { confirmDiscard, exportBin, openWith, readBytes } from './files.ts'
@@ -22,8 +23,11 @@ function ChecksumBadge() {
 }
 
 export function Toolbar() {
-  const s = useProject()
-  const dirty = isDirty(s)
+  const s = useProject(useShallow(p => ({
+    bin: p.bin, savedBin: p.savedBin, binName: p.binName, xdfName: p.xdfName, undoStack: p.undoStack, redoStack: p.redoStack,
+    undo: p.undo, redo: p.redo, loadBin: p.loadBin, loadXdf: p.loadXdf,
+  })))
+  const dirty = useMemo(() => isDirty({ bin: s.bin, savedBin: s.savedBin }), [s.bin, s.savedBin])
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
       <h1 className="mr-2 text-sm font-bold tracking-wide">REMAP<span className="text-accent">ECU</span></h1>

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { hex } from '../core/binary.ts'
 import { CHECKSUMS, verifyChecksum } from '../core/checksum.ts'
 import type { ChecksumDef } from '../core/types.ts'
@@ -59,7 +60,10 @@ function Entry({ def, bin, refBin, update, remove }: {
 }
 
 export function ChecksumPanel() {
-  const s = useProject()
+  const s = useProject(useShallow(p => ({
+    bin: p.bin, ref: p.ref, checksums: p.checksums, autoChecksum: p.autoChecksum,
+    fixChecksums: p.fixChecksums, setChecksums: p.setChecksums, setAutoChecksum: p.setAutoChecksum, notify: p.notify,
+  })))
   const { bin, checksums } = s
   if (!bin) return <p className="p-4 text-dim">Buka file BIN terlebih dahulu.</p>
   return (
