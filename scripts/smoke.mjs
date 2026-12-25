@@ -15,6 +15,8 @@ const TIMEOUT = 30000
 const check = (name, ok, info = '') => {
   if (!ok) failed++
   console.log(`${ok ? 'OK   ' : 'GAGAL'} ${name} ${ok ? '' : info}`)
+  // Anotasi terbaca di halaman PR tanpa membuka log.
+  if (!ok && process.env.GITHUB_ACTIONS) console.log(`::error title=Smoke test::${`${name} ${info}`.slice(0, 500).replace(/%/g, '%25').replace(/\r?\n/g, '%0A')}`)
 }
 /** Tunggu sampai `test` benar; false bila waktunya habis. Kesalahan (misalnya elemen belum ada) dianggap belum benar. */
 async function until(test) {

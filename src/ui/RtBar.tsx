@@ -88,12 +88,12 @@ export function RtBar() {
   }
   return (
     <footer className="flex min-h-12 flex-wrap items-center gap-2 border-t border-line bg-panel px-3 py-1.5 lg:flex-nowrap">
-      <select className="field w-30" aria-label="Sumber data" value={kind} disabled={live} onChange={e => setKind(e.target.value as keyof typeof SOURCES)}>
+      <select className="field w-30 min-w-18" title={SOURCES[kind]} aria-label="Sumber data" value={kind} disabled={live} onChange={e => setKind(e.target.value as keyof typeof SOURCES)}>
         {Object.entries(SOURCES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
       </select>
       {kind === 'sim' ? (
         <>
-          <select className="field w-28" aria-label="Mode simulator" value={simMode} onChange={e => setSimMode(e.target.value as SimMode)}>
+          <select className="field w-28 min-w-18" title={SIM_MODES[simMode]} aria-label="Mode simulator" value={simMode} onChange={e => setSimMode(e.target.value as SimMode)}>
             {Object.entries(SIM_MODES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           {simMode === 'manual' && live && (
@@ -104,7 +104,7 @@ export function RtBar() {
           )}
         </>
       ) : (
-        <select className="field" aria-label="Baud rate" value={baud} disabled={live} onChange={e => setBaud(Number(e.target.value))}>
+        <select className="field w-28 min-w-18" aria-label="Baud rate" value={baud} disabled={live} onChange={e => setBaud(Number(e.target.value))}>
           {BAUDS.map(b => <option key={b} value={b}>{b} baud</option>)}
         </select>
       )}

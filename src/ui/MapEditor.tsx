@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import { axisLabels, axisValues, formatValue, readGrid, type CellOp } from '../core/table.ts'
 import type { XdfTable } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
@@ -32,7 +32,9 @@ export function MapEditor({ item }: { item: XdfTable }) {
   /** Lebar tabel agar semua kolom terbaca tanpa digulir; grafik mendapat sisanya. */
   const width = useMemo(() => {
     const chars = grid.flat().reduce((n, v) => Math.max(n, formatValue(v, item.decimals).length), 4)
-    return { need: `${72 + cols * 7}px + ${cols * chars}ch`, full: 96 + cols * 64 }
+    return { need: `${72 + cols * 7}px + ${cols * chars}ch`, full: 96 + cols * 64,
+      // Huruf 11–12px, sebesar yang muat; 0.61 adalah lebar angka monospace terlebar dibanding tinggi hurufnya.
+      font: `clamp(11px, calc((100cqw - ${56 + cols * 7}px) / ${(cols * chars * 0.61).toFixed(1)}), 12px)` }
   }, [grid, item, cols])
   const ro = !!item.readOnlyReason
   const w = rect.c1 - rect.c0 + 1
@@ -73,7 +75,7 @@ export function MapEditor({ item }: { item: XdfTable }) {
       <div className={`flex min-h-0 flex-1 gap-2 p-2 ${rows === 1 ? 'flex-col' : ''}`}>
         {view !== 'chart' && (
           <div className={`card num text-[11px] @container overflow-auto p-2 ${rows === 1 ? '' : '[container-type:size]'} ${view === 'both' ? 'shrink-0' : 'flex-1'}`}
-            style={view === 'both' && rows > 1 ? { width: `min(72%, max(${width.need}, min(62%, ${width.full}px)))` } : undefined}>
+            style={{ '--cell-font': width.font, width: view === 'both' && rows > 1 ? `min(72%, max(${width.need}, min(62%, ${width.full}px)))` : undefined } as CSSProperties}>
             <MapGrid item={item} bin={bin} grid={grid} trace={trace?.cells ?? null} actions={actions} />
           </div>
         )}

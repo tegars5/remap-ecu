@@ -54,7 +54,7 @@ export function MapGrid({ item, bin, grid, trace, actions }: Props) {
   return (
     <div ref={box} tabIndex={0} onKeyDown={onKey} {...clipboard} data-testid="map-grid"
       className="w-full min-w-fit select-none rounded-sm" style={{ maxWidth: 64 + cols * 80 }} aria-label={`Tabel ${item.title}`} role="application">
-      <table className="num w-full border-separate border-spacing-px text-[11px] @min-[720px]:text-xs">
+      <table className="num w-full border-separate border-spacing-px text-[length:var(--cell-font,11px)]">
         <thead>
           <tr>
             <th className="px-1 text-left text-[9px] leading-none font-normal text-dim">{[item.y.units, item.x.units].filter(Boolean).join(" \\ ")}</th>
