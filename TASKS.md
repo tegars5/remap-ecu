@@ -47,3 +47,8 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Simpan sesi otomatis ke IndexedDB dan reset sesi
 - [x] Pecah `MapGrid` (seleksi, clipboard, editor sel) dan `useMapActions`
 - [x] Seleksi Surface 3D tanpa `plotly.react`, dengan jeda antarpembaruan
+
+## Fase 8: Histogram log dan koreksi AFR (#7)
+- [x] Engine histogram AFR per sel
+- [x] Filter kualitas data
+- [x] Usulan koreksi dengan batas aman, preview, dan tombol terapkan

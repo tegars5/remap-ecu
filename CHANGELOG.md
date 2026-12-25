@@ -2,6 +2,11 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Histogram log dan koreksi AFR (#7)
+- Tab **Koreksi AFR**: rata-rata AFR, jumlah sampel, dan selisih terhadap target per sel fuel map, dari log rekaman atau CSV.
+- Filter: sampel minimum per sel, suhu mesin minimum, transien TPS, serta fuel cut dan limiter.
+- Usulan koreksi dengan batas aman, preview, dan tombol terapkan sebagai satu langkah undo. Log yang sama tidak bisa diterapkan dua kali.
+
 ## 2026-12-26: Sesi otomatis, struktur grid, dan grafik 3D (#5)
 - BIN yang diedit, referensi, XDF, dan pengaturan checksum tersimpan otomatis di IndexedDB dan pulih setelah reload. **Reset sesi** menghapusnya dan memulai dari sample.
 - Peringatan saat menutup halaman hanya muncul jika editan belum tersimpan di sesi, atau ada rekaman yang belum diekspor.

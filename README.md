@@ -62,6 +62,19 @@ Di hex viewer, klik byte lalu ketik dua digit hex.
 Tombol **Haluskan** meredam lonjakan pada sel terpilih dengan mengikuti jarak axis. Sel di ujung tabel dipertahankan
 ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
 
+## Koreksi AFR dari log
+
+Tab **Koreksi AFR** memetakan AFR dari log ke sel fuel map, membandingkannya dengan tabel AFR Target (atau nilai tetap),
+lalu mengusulkan perubahan bahan bakar dalam persen. Lihat hasilnya di **Fuel map baru** sebelum menekan **Terapkan**.
+
+- Sampel diabaikan saat mesin dingin, gas berubah cepat, atau bahan bakar diputus (deselerasi, limiter), termasuk jeda sesudahnya.
+- Sel dengan sampel kurang tidak dikoreksi, dan koreksi dibatasi ±10% (bisa diubah, paling besar ±25%).
+- Log harus direkam dengan fuel map yang sedang dibuka. Koreksi closed loop O2 sebaiknya nonaktif, karena ECU menutupi kesalahan map.
+- Satu log hanya bisa diterapkan sekali. Rekam log baru untuk memeriksa hasilnya, lalu ulangi bila perlu.
+- Keterlambatan pembacaan sensor wideband belum dikompensasi; hasil terbaik didapat dari putaran dan bukaan gas yang ditahan stabil.
+
+Untuk mencoba dengan sample: tekan **Tukar** di Compare agar map stock menjadi BIN kerja, lalu buka **Log contoh**.
+
 ## Data dari perangkat
 
 Web Serial butuh Chrome atau Edge desktop, lewat `localhost` atau HTTPS.

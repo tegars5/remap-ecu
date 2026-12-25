@@ -27,7 +27,7 @@ export function ParamList() {
   const open = (id: string) => {
     const s = useProject.getState()
     s.select(id)
-    if (s.tab === 'dashboard' || s.tab === 'checksum') s.setTab('editor')
+    if (s.tab === 'dashboard' || s.tab === 'checksum' || s.tab === 'afr') s.setTab('editor')
   }
 
   return (
