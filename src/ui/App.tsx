@@ -4,6 +4,7 @@ import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { EditorPanel } from './EditorPanel.tsx'
+import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
@@ -38,6 +39,7 @@ let sampleRequested = false
 export function App() {
   const tab = useProject(s => s.tab)
   const setTab = useProject(s => s.setTab)
+  const selectedId = useProject(s => s.selectedId)
 
   useEffect(() => {
     // StrictMode menjalankan efek dua kali; sample cukup dimuat sekali.
@@ -73,11 +75,13 @@ export function App() {
             ))}
           </div>
           <div className="min-h-0 flex-1">
-            {tab === 'editor' && <EditorPanel />}
-            {tab === 'hex' && <HexView />}
-            {tab === 'compare' && <ComparePanel />}
-            {tab === 'checksum' && <ChecksumPanel />}
-            {tab === 'dashboard' && <Dashboard />}
+            <ErrorBoundary resetKey={`${tab}:${selectedId}`}>
+              {tab === 'editor' && <EditorPanel />}
+              {tab === 'hex' && <HexView />}
+              {tab === 'compare' && <ComparePanel />}
+              {tab === 'checksum' && <ChecksumPanel />}
+              {tab === 'dashboard' && <Dashboard />}
+            </ErrorBoundary>
           </div>
         </main>
       </div>

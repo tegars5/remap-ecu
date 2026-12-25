@@ -1,7 +1,8 @@
-// Uji alur utama di Chrome/Edge headless terhadap hasil `npm run build`.
-import { existsSync, mkdirSync } from 'node:fs'
+// Uji alur utama di Chrome/Edge headless terhadap hasil `npm run build`, atau server development dengan `--dev`.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
-import { preview } from 'vite'
+import { createServer, preview } from 'vite'
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -13,7 +14,9 @@ const executablePath = [
 if (!executablePath) throw new Error('Chrome/Edge tidak ditemukan. Atur CHROME_PATH.')
 
 mkdirSync('.smoke', { recursive: true })
-const server = await preview({ preview: { port: 4179, strictPort: false } })
+const server = process.argv.includes('--dev')
+  ? await (await createServer({ server: { port: 4180 } })).listen()
+  : await preview({ preview: { port: 4179 } })
 const url = server.resolvedUrls.local[0]
 const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--enable-unsafe-swiftshader', '--window-size=1440,900'] })
 const errors = []
@@ -135,6 +138,38 @@ const scenarios = {
     await shot('dashboard-log')
     await click('Editor', '[role=tablist]')
     check('tracing mengikuti log', !!(await page.$('[data-trace="main"]')))
+  },
+  async files({ page, click, cell, body, wait }) {
+    const out = resolve('.smoke/demo-stock-edit.bin')
+    rmSync(out, { force: true })
+    writeFileSync('.smoke/rusak.xdf', '<XDFFORMAT><broken')
+    const cdp = await page.createCDPSession()
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('.smoke'), browserContextId: page.browserContext().id })
+    const upload = async (button, file) => {
+      const [chooser] = await Promise.all([page.waitForFileChooser(), click(button, 'header')])
+      await chooser.accept([resolve(file)])
+      await wait(300)
+    }
+    await upload('Buka BIN', 'public/samples/demo-stock.bin')
+    check('BIN dibuka dari disk', (await body()).includes('demo-stock.bin'))
+    await upload('Buka XDF', '.smoke/rusak.xdf')
+    check('XDF rusak ditolak dengan pesan', /Error: Gagal membuka rusak\.xdf/.test(await body()))
+    check('project tetap utuh setelah XDF gagal', !!(await cell(0, 0)))
+    await page.click('[data-cell="0,0"]')
+    await page.keyboard.type('2')
+    await page.keyboard.press('Enter')
+    await click('Ekspor BIN')
+    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await wait(200)
+    const a = readFileSync('public/samples/demo-stock.bin')
+    const b = readFileSync(out)
+    const diff = [...a.keys()].filter(i => a[i] !== b[i])
+    // Hanya dua byte sel dan dua byte checksum yang boleh berubah.
+    check('ekspor hanya mengubah sel dan checksum', a.length === b.length && b.readUInt16BE(0x1100) === 500
+      && diff.length > 1 && diff.every(i => [0x1100, 0x1101, 0x7ffe, 0x7fff].includes(i)), diff.join(' '))
+    let sum = 0
+    for (let i = 0; i < 0x7ffe; i += 2) sum = (sum + b.readUInt16BE(i)) & 0xffff
+    check('checksum hasil ekspor benar', sum === b.readUInt16BE(0x7ffe))
   },
 }
 

@@ -31,7 +31,7 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Sample log bawaan
 
 ## Fase 5: Integrasi & rilis
-- [ ] Sample project dimuat otomatis
-- [ ] Penanganan error dan peringatan perubahan belum disimpan
-- [ ] Smoke test di browser sungguhan dan pemeriksaan visual
-- [ ] README
+- [x] Sample project dimuat otomatis
+- [x] Penanganan error dan peringatan perubahan belum disimpan
+- [x] Smoke test di browser sungguhan dan pemeriksaan visual
+- [x] README

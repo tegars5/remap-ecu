@@ -1,1 +1,74 @@
-# remap-ecu
+# Remap ECU Motor
+
+Aplikasi web lokal bergaya TunerPro RT untuk membaca, mengedit, membandingkan, dan menganalisis file binary ECU motor.
+Semua data diproses di browser; tidak ada file yang dikirim ke server.
+
+> **Peringatan:** sample project adalah ECU fiktif. Jangan flash ke motor. Untuk ECU sungguhan, simpan dump asli
+> dan verifikasi hasil remap di dyno dengan wideband AFR. Aplikasi ini tidak melakukan flashing.
+
+## Menjalankan
+
+Butuh Node.js 22.18 atau lebih baru (diuji dengan Node 24).
+
+```bash
+npm install
+npm run dev
+```
+
+Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample project dimuat otomatis.
+
+| Perintah | Fungsi |
+|---|---|
+| `npm run test` | Unit test |
+| `npm run build` | Type-check dan build ke `dist/` |
+| `npm run preview` | Jalankan hasil build |
+| `npm run smoke` | Uji alur utama di Chrome/Edge headless (jalankan build dulu) |
+| `npm run samples` | Buat ulang file di `public/samples/` |
+
+## Coba dalam dua menit
+
+1. Pilih **Fuel Map**, drag beberapa sel, pilih `%`, isi `5`, lalu **Terapkan**.
+2. Pilih **Dyno pull** di bar bawah dan tekan **Mulai**. Sel aktif disorot oranye di tabel dan grafik 3D.
+   Pada sample project, simulator memakai map yang sedang diedit, jadi menambah bahan bakar akan menurunkan AFR.
+   Untuk BIN lain, simulator memakai kalibrasi bawaan.
+3. Buka **Dashboard** untuk gauge dan grafik live. Tekan **Rekam**, lalu **Selesai rekam** dan **Putar**.
+4. Tekan **Log contoh** untuk log motor stock; klik grafik untuk melompat ke waktu tertentu.
+5. Buka **Compare** untuk melihat perbedaan tuned dan stock.
+6. **Ekspor BIN** mengoreksi checksum lalu mengunduh file baru. File asli tidak ditimpa.
+
+## Pintasan di tabel
+
+| Tombol | Aksi |
+|---|---|
+| Panah, Shift+panah | Pindah, perluas pilihan |
+| Angka lalu Enter | Isi semua sel terpilih |
+| Enter / F2 | Edit sel |
+| PageUp / PageDown | Naik/turun satu langkah raw |
+| Ctrl+A, Ctrl+C, Ctrl+V | Pilih semua, salin, tempel (kompatibel spreadsheet) |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+
+Di hex viewer, klik byte lalu ketik dua digit hex.
+
+## Data dari perangkat
+
+Web Serial butuh Chrome atau Edge desktop, lewat `localhost` atau HTTPS.
+
+- **Stream teks**: perangkat mengirim satu baris per sampel, misalnya `rpm=3000,tps=12.5,afr=13.2,ect=85`,
+  JSON `{"rpm":3000,"tps":12.5}`, atau CSV dengan baris header.
+- **ELM327**: membaca PID OBD-II standar. Banyak motor memakai protokol pabrikan sehingga tidak menjawab PID ini.
+  AFR hanya tampil jika ECU menyediakan sensor wideband (PID 34).
+
+Kedua mode diuji dengan koneksi tiruan, belum dengan adapter dan motor sungguhan.
+
+Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom seperti `rpm`, `tps`, `afr`, `ect`.
+
+## Batasan XDF
+
+- Persamaan per-sel dan persamaan dengan variabel tertaut belum didukung; itemnya tampil sebagai nilai raw dan read-only.
+- Plugin checksum TunerPro (`.dll`) tidak bisa dijalankan. Pilih algoritma dan region secara manual di tab **Checksum**.
+  Jika checksum belum diatur, ekspor tetap berjalan dengan peringatan.
+- Tracing butuh axis yang dikenali dari judul atau satuannya: RPM, TPS, coolant, atau tegangan aki.
+
+## Dokumen
+
+[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md)
