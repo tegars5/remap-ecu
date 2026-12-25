@@ -1,0 +1,13 @@
+# Changelog
+
+Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
+
+## 2026-12-25: Perbaikan audit (PR #2)
+- XDF dan checksum sample tidak lagi menempel pada BIN pengguna.
+- Escape membatalkan ketikan, Enter menyimpan sekali, salin-tempel memakai presisi penuh.
+- Interpolasi mengikuti jarak axis.
+- Konfirmasi sebelum rekaman yang belum diekspor dibuang; pesan ekspor checksum lebih jujur.
+- Render lebih hemat di Toolbar, Compare, Checksum, dan Dashboard; CI untuk test dan build.
+
+## 2026-12-25: Rilis awal (PR #1)
+- Editor BIN/XDF, hex viewer, compare, checksum, grafik 3D, simulator, serial, dashboard, dan log.

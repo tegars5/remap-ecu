@@ -74,4 +74,4 @@ Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom se
 
 ## Dokumen
 
-[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md)
+[PRD](PRD.md) · [Arsitektur & rules](CLAUDE.md) · [Desain](DESIGN.md) · [Tasks](TASKS.md) · [Changelog](CHANGELOG.md)
