@@ -5,7 +5,7 @@ import { copyItemPatches, diffRegions } from '../core/compare.ts'
 import { formatValue, readFlag, readGrid } from '../core/table.ts'
 import { useProject } from '../store/project.ts'
 import { delta, extent, heat } from './colors.ts'
-import { confirmDiscard, openWith, readBytes } from './files.ts'
+import { confirmDiscard, IMAGE_FILES, openWith, readImage } from './files.ts'
 import { StaticGrid } from './StaticGrid.tsx'
 import { useItemDiffs } from './useItemDiffs.ts'
 
@@ -25,7 +25,10 @@ export function ComparePanel() {
   const current = items.find(d => d.item.id === selectedId)
   const item = current?.item
   const copy = () => {
-    if (item) s.commit(`Salin dari referensi: ${item.title}`, copyItemPatches(item, bin, ref))
+    if (!item) return
+    const patches = copyItemPatches(item, bin, ref)
+    if (!patches.length) return useProject.getState().notify('info', 'Byte item ini sudah sama; bedanya berasal dari parameter lain yang dipakai persamaannya')
+    s.commit(`Salin dari referensi: ${item.title}`, patches)
   }
   let body = null
   if (item?.kind === 'table') {
@@ -46,7 +49,10 @@ export function ComparePanel() {
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2 text-xs">
         <span><span className="text-dim">Kerja</span> {s.binName}</span>
         <span><span className="text-dim">Referensi</span> {s.refName}</span>
-        <button className="btn" onClick={() => openWith('.bin,.ori,.mod,.rom', async f => s.loadRef(await readBytes(f), f.name))}>Buka referensi</button>
+        <button className="btn" onClick={() => openWith(IMAGE_FILES, async f => {
+          const image = await readImage(f)
+          if (image) s.loadRef(image.bin, f.name, image.layout)
+        })}>Buka referensi</button>
         <button className="btn" onClick={() => confirmDiscard() && s.swapRef()}>Tukar</button>
         <span className="num ml-auto text-dim">
           {regions.reduce((n, r) => n + r.count, 0)} byte berbeda di {regions.length} region

@@ -21,6 +21,13 @@ export interface Conversion {
   toPhysical: (raw: number) => number
   /** Raw yang paling dekat, sudah dibulatkan dan dibatasi ke rentang format. null = tidak bisa dibalik. */
   toRaw: ((physical: number) => number) | null
+  /**
+   * Terisi jika hasil bergantung pada posisi sel atau byte lain (persamaan per-sel, variabel tertaut).
+   * `toPhysical` dan `toRaw` di atas lalu tidak berlaku; pakai `cellConversions`.
+   */
+  bind?: (bin: Uint8Array) => (row: number, col: number) => Conversion
+  /** Blok lain yang ikut menentukan hasil. */
+  deps?: DataBlock[]
 }
 
 interface ItemBase {

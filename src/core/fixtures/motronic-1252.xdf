@@ -1,0 +1,89 @@
+<!-- Ditulis tangan untuk test; strukturnya meniru file TunerPro v5 lama. Bukan dari ECU mana pun. Disimpan sebagai Windows-1252. -->
+<XDFFORMAT version="1.60">
+  <XDFHEADER>
+    <flags>0x1</flags>
+    <deftitle>Motronic uji – Zündung</deftitle>
+    <BASEOFFSET offset="256" subtract="0" />
+    <DEFAULTS datasizeinbits="8" sigdigits="2" outputtype="1" signed="0" lsbfirst="0" float="0" />
+    <CATEGORY index="0x0" name="Zündung" />
+  </XDFHEADER>
+  <XDFCONSTANT uniqueid="0x2">
+    <title>Injector Constant</title>
+    <EMBEDDEDDATA mmedtypeflags="0x02" mmedaddress="0x2" mmedelementsizebits="16" mmedmajorstridebits="0" mmedminorstridebits="0" />
+    <decimalpl>6</decimalpl>
+    <MATH equation="(X/262144)/(Y/2)">
+      <VAR id="X" />
+      <VAR id="Y" type="link" linkid="0x1" />
+    </MATH>
+  </XDFCONSTANT>
+  <XDFCONSTANT uniqueid="0x1">
+    <title>Cylinder Count</title>
+    <EMBEDDEDDATA mmedaddress="0x0" mmedelementsizebits="8" mmedmajorstridebits="0" mmedminorstridebits="0" />
+    <MATH equation="X">
+      <VAR id="X" />
+    </MATH>
+  </XDFCONSTANT>
+  <XDFTABLE uniqueid="0x10" flags="0x0">
+    <title>RPM Axis</title>
+    <XDFAXIS id="z">
+      <EMBEDDEDDATA mmedaddress="0x10" mmedelementsizebits="8" mmedrowcount="4" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <units>RPM</units>
+      <decimalpl>0</decimalpl>
+      <MATH equation=" x*40 &#013;&#010;">
+        <VAR id="x" />
+      </MATH>
+      <MATH row="1" col="1" equation="CELL(ROW()+1;COL();FALSE) - (THIS() * 40)" />
+      <MATH row="2" col="1" equation="CELL(ROW()+1;COL();FALSE) - (THIS() * 40)" />
+      <MATH row="3" col="1" equation="CELL(ROW()+1;COL();FALSE) - (THIS() * 40)" />
+      <MATH row="4" col="1" equation="(256 - THIS()) * 40" />
+    </XDFAXIS>
+  </XDFTABLE>
+  <XDFTABLE uniqueid="0x11" flags="0x0">
+    <title>Zündung – Vollast</title>
+    <description>Frühzündung in °KW</description>
+    <CATEGORYMEM index="0" category="1" />
+    <XDFAXIS id="x" uniqueid="0x0">
+      <indexcount>3</indexcount>
+      <LABEL index="0" value="20" />
+      <LABEL index="1" value="50" />
+      <LABEL index="2" value="100" />
+    </XDFAXIS>
+    <XDFAXIS id="y" uniqueid="0x0">
+      <indexcount>4</indexcount>
+      <embedinfo type="3" linkobjid="0x10" />
+    </XDFAXIS>
+    <XDFAXIS id="z">
+      <EMBEDDEDDATA mmedaddress="0x20" mmedelementsizebits="8" mmedrowcount="4" mmedcolcount="3" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <units>°KW</units>
+      <MATH equation="X*.75-22.5">
+        <VAR id="X" />
+      </MATH>
+      <MATH row="1" equation="X/4">
+        <VAR id="X" />
+      </MATH>
+      <MATH col="2" equation="X">
+        <VAR id="X" />
+      </MATH>
+      <MATH row="1" col="3" equation="x/2">
+        <VAR id="x" />
+      </MATH>
+    </XDFAXIS>
+  </XDFTABLE>
+  <XDFTABLE uniqueid="0x12" flags="0x0">
+    <title>Boost Limit</title>
+    <XDFAXIS id="z">
+      <EMBEDDEDDATA mmedaddress="0x30" mmedelementsizebits="8" mmedcolcount="2" mmedmajorstridebits="0" mmedminorstridebits="0" />
+      <MATH equation="IF(Y==0x3F; X; X*10.24)">
+        <VAR id="Y" type="address" address="0x5" />
+        <VAR id="X" />
+      </MATH>
+    </XDFAXIS>
+  </XDFTABLE>
+  <XDFCONSTANT uniqueid="0x13">
+    <title>Load Factor</title>
+    <EMBEDDEDDATA mmedaddress="0x6" mmedelementsizebits="8" mmedmajorstridebits="0" mmedminorstridebits="0" />
+    <MATH equation="X/1000*THAT(16;1;0;FALSE)">
+      <VAR id="X" />
+    </MATH>
+  </XDFCONSTANT>
+</XDFFORMAT>

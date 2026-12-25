@@ -1,7 +1,8 @@
-import { makeConversion } from './mathExpr.ts'
+import { buildConversion, type MathResult, type MathSpec, type VarSource } from './cellMath.ts'
 import { CHECKSUMS } from './checksum.ts'
+import { makeConversion } from './mathExpr.ts'
 import type {
-  ChecksumDef, Conversion, DataBlock, DataFormat, XdfAxis, XdfDefinition, XdfItem, XdfScalar, XdfTable,
+  ChecksumDef, DataBlock, DataFormat, XdfAxis, XdfDefinition, XdfItem, XdfScalar, XdfTable,
 } from './types.ts'
 
 const FLAG_SIGNED = 0x01
@@ -55,23 +56,42 @@ function parseBlock(owner: Element, ctx: Context, count?: number): DataBlock | u
   }
 }
 
-function parseMath(owner: Element, format: DataFormat): { conv: Conversion; problem?: string } {
-  const all = children(owner, 'MATH')
-  const main = all.find(m => !m.hasAttribute('row') && !m.hasAttribute('col')) ?? all[0]
-  const equation = main?.getAttribute('equation')?.trim() || 'X'
-  const vars = main ? children(main, 'VAR') : []
-  const raw = (): Conversion => ({ ...makeConversion('X', format), equation })
-  if (all.length > 1) return { conv: raw(), problem: 'persamaan per-sel belum didukung (nilai raw ditampilkan)' }
-  if (vars.some(v => v.hasAttribute('type') || v.hasAttribute('linkid') || v.hasAttribute('address'))) {
-    return { conv: raw(), problem: 'persamaan memakai variabel tertaut (nilai raw ditampilkan)' }
+/** Byte tunggal tanpa tanda, satu-satunya bentuk yang ditemukan di file nyata. */
+const addressVar = (address: number): DataBlock => ({
+  address, format: { bits: 8, signed: false, lsbFirst: false, float: false }, rows: 1, cols: 1, rowStride: 1, colStride: 1,
+})
+
+function parseVar(el: Element, ctx: Context): VarSource {
+  const type = el.getAttribute('type')?.toLowerCase()
+  if (!type && !el.hasAttribute('linkid') && !el.hasAttribute('address')) return { kind: 'raw' }
+  const extra = [...el.attributes].find(a => !['id', 'type', 'linkid', 'address'].includes(a.name.toLowerCase()))
+  if (extra) throw new Error(`atribut variabel "${extra.name}" tidak didukung`)
+  if (type === 'link') {
+    const id = num(el.getAttribute('linkid'))
+    if (id !== undefined) return { kind: 'link', id }
   }
-  try {
-    const conv = makeConversion(equation, format, vars[0]?.getAttribute('id') || 'X')
-    return conv.toRaw ? { conv } : { conv, problem: 'persamaan tidak bisa dibalik' }
-  } catch (e) {
-    return { conv: raw(), problem: `${(e as Error).message} (nilai raw ditampilkan)` }
+  if (type === 'address') {
+    const address = num(el.getAttribute('address'))
+    if (address !== undefined) return { kind: 'address', block: addressVar(address + ctx.offset) }
   }
+  throw new Error(`variabel "${el.getAttribute('id') ?? ''}" tidak lengkap atau jenisnya tidak didukung`)
 }
+
+/** Elemen MATH milik item atau axis. Axis hanya punya satu dimensi, jadi `row` dan `col` sama-sama berarti urutan titik. */
+function parseMath(owner: Element, ctx: Context, axis = false): MathSpec[] {
+  const selector = (m: Element, name: string) => (m.hasAttribute(name) ? num(m.getAttribute(name)) ?? NaN : undefined)
+  return children(owner, 'MATH').map(m => {
+    const [row, col] = [selector(m, 'row'), selector(m, 'col')]
+    return {
+      ...(axis ? { row: undefined, col: row === 1 && col !== undefined ? col : col === 1 && row !== undefined ? row : col ?? row } : { row, col }),
+      equation: m.getAttribute('equation')?.trim() || 'X',
+      vars: children(m, 'VAR').map(v => ({ name: v.getAttribute('id') || 'X', source: parseVar(v, ctx) })),
+    }
+  })
+}
+
+/** Rantai tautan antaritem yang lebih panjang dari ini ditolak. */
+const MAX_LINK_DEPTH = 50
 
 const decimalsOf = (el: Element, ctx: Context) =>
   Math.min(8, Math.max(0, num(text(el, 'decimalpl')) ?? ctx.defaults.decimals))
@@ -106,6 +126,8 @@ export function parseXdf(xml: string): XdfDefinition {
   const items: XdfItem[] = []
   const usedIds = new Set<string>()
   const links: { axis: XdfAxis; target: string }[] = []
+  const maths: { item: XdfTable | XdfScalar; el: Element }[] = []
+  const axisMaths: { axis: XdfAxis; el: Element }[] = []
   const common = (el: Element, index: number) => {
     let id = el.getAttribute('uniqueid') ?? `item-${index}`
     if (usedIds.has(id)) id = `${id}#${index}`
@@ -129,10 +151,8 @@ export function parseXdf(xml: string): XdfDefinition {
     if (target) links.push({ axis, target })
     const block = parseBlock(el, ctx, count)
     if (block) {
-      const { conv, problem } = parseMath(el, block.format)
       axis.block = block
-      axis.conv = conv
-      if (problem) warnings.push(`Axis "${axis.label}": ${problem}`)
+      axisMaths.push({ axis, el })
     } else {
       const labels = children(el, 'LABEL')
       if (labels.length) {
@@ -155,26 +175,22 @@ export function parseXdf(xml: string): XdfDefinition {
         const z = get('z')
         const block = z && parseBlock(z, ctx)
         if (!z || !block) throw new Error('axis z tanpa alamat data')
-        const { conv, problem } = parseMath(z, block.format)
-        const base = common(el, index)
         const table: XdfTable = {
-          ...base, kind: 'table', block, conv,
+          ...common(el, index), kind: 'table', block, conv: makeConversion('X', block.format),
           units: text(z, 'units'), decimals: decimalsOf(z, ctx),
           x: parseAxis(get('x'), block.cols, 'X'),
           y: parseAxis(get('y'), block.rows, 'Y'),
-          readOnlyReason: problem,
         }
-        if (problem) warnings.push(`${table.title}: ${problem}`)
+        maths.push({ item: table, el: z })
         items.push(table)
       } else if (tag === 'XDFCONSTANT') {
         const block = parseBlock(el, ctx, 1)
         if (!block) throw new Error('constant tanpa alamat data')
-        const { conv, problem } = parseMath(el, block.format)
         const scalar: XdfScalar = {
-          ...common(el, index), kind: 'scalar', block, conv,
-          units: text(el, 'units'), decimals: decimalsOf(el, ctx), readOnlyReason: problem,
+          ...common(el, index), kind: 'scalar', block, conv: makeConversion('X', block.format),
+          units: text(el, 'units'), decimals: decimalsOf(el, ctx),
         }
-        if (problem) warnings.push(`${scalar.title}: ${problem}`)
+        maths.push({ item: scalar, el })
         items.push(scalar)
       } else if (tag === 'XDFFLAG') {
         const block = parseBlock(el, ctx, 1)
@@ -188,15 +204,69 @@ export function parseXdf(xml: string): XdfDefinition {
     }
   })
 
+  // Persamaan bisa menunjuk item mana pun, jadi baru disusun setelah semua item terbaca; yang ditunjuk didahulukan.
+  const byId = new Map<number, XdfItem>()
+  for (const i of items) {
+    const id = num(i.id)
+    if (id !== undefined && !byId.has(id)) byId.set(id, i)
+  }
+  const elements = new Map(maths.map(m => [m.item as XdfItem, m.el]))
+  /** Kedalaman tautan item yang selesai; NaN = nilainya tidak bisa dihitung, undefined = sedang disusun. */
+  const depths = new Map<XdfItem, number | undefined>()
+  const build = (el: Element, block: DataBlock, axis = false): MathResult & { depth: number } => {
+    let depth = 0
+    const result = buildConversion(parseMath(el, ctx, axis), block, id => {
+      const item = byId.get(id)
+      if (!item) throw new Error(`item 0x${id.toString(16).toUpperCase()} yang ditautkan tidak ada`)
+      const d = settle(item)
+      if (d === undefined) throw new Error(`tautan melingkar lewat "${item.title}"`)
+      if (Number.isNaN(d)) throw new Error(`item "${item.title}" yang ditautkan tidak bisa dihitung`)
+      depth = Math.max(depth, d + 1)
+      if (depth > MAX_LINK_DEPTH) throw new Error('rantai tautan terlalu panjang')
+      return item
+    })
+    return { ...result, depth }
+  }
+  const settle = (item: XdfItem): number | undefined => {
+    if (item.kind === 'flag') return 0
+    if (depths.has(item)) return depths.get(item)
+    depths.set(item, undefined)
+    try {
+      const { conv, problem, depth } = build(elements.get(item)!, item.block)
+      item.conv = conv
+      item.readOnlyReason = problem
+      depths.set(item, depth)
+    } catch (e) {
+      item.readOnlyReason = `${(e as Error).message} (nilai raw ditampilkan)`
+      depths.set(item, NaN)
+    }
+    return depths.get(item)
+  }
+  for (const { item } of maths) {
+    settle(item)
+    if (item.readOnlyReason) warnings.push(`${item.title}: ${item.readOnlyReason}`)
+  }
+  for (const { axis, el } of axisMaths) {
+    axis.conv = makeConversion('X', axis.block!.format)
+    try {
+      axis.conv = build(el, axis.block!, true).conv
+    } catch (e) {
+      warnings.push(`Axis "${axis.label}": ${(e as Error).message} (nilai raw ditampilkan)`)
+    }
+  }
+
   for (const { axis, target } of links) {
-    const src = items.find(i => i.kind === 'table' && num(i.id) !== undefined && num(i.id) === num(target)) as XdfTable | undefined
+    const linked = byId.get(num(target) ?? NaN)
+    const src = linked?.kind === 'table' ? linked : undefined
     const b = src?.block
     if (!src || !b || b.rows * b.cols < axis.count || (b.rows > 1 && b.cols > 1)) {
       warnings.push(`Axis "${axis.label}": tautan ke ${target} tidak dapat dipakai`)
       continue
     }
     axis.block = { ...b, rows: 1, cols: axis.count, colStride: b.cols === 1 ? b.rowStride : b.colStride }
-    axis.conv = src.conv
+    const { conv } = src
+    // Titik axis ke-n adalah sel ke-n tabel sumber, yang bisa tersusun sebagai kolom.
+    axis.conv = conv.bind && b.cols === 1 ? { ...conv, bind: bin => { const at = conv.bind!(bin); return (_, n) => at(n, 0) } } : conv
     axis.units ||= src.units
     axis.decimals = src.decimals
   }

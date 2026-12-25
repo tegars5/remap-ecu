@@ -1,9 +1,11 @@
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { verifyChecksum } from '../core/checksum.ts'
+import { FORMATS, type FileFormat } from '../core/hexFormats.ts'
+import { decodeXdf } from '../core/xdfText.ts'
 import { isDirty, useProject } from '../store/project.ts'
 import { useSession } from '../store/session.ts'
-import { confirmDiscard, exportBin, openWith, readBytes } from './files.ts'
+import { confirmDiscard, exportBin, IMAGE_FILES, openWith, readBytes, readImage } from './files.ts'
 import { loadSampleProject } from './sample.ts'
 import { resetSession } from './session.ts'
 
@@ -35,19 +37,23 @@ export function Toolbar() {
   const s = useProject(useShallow(p => ({
     bin: p.bin, savedBin: p.savedBin, binName: p.binName, xdfName: p.xdfName, undoStack: p.undoStack, redoStack: p.redoStack,
     undo: p.undo, redo: p.redo, loadBin: p.loadBin, loadXdf: p.loadXdf,
+    exportFormat: p.exportFormat, setExportFormat: p.setExportFormat,
   })))
   const dirty = useMemo(() => isDirty({ bin: s.bin, savedBin: s.savedBin }), [s.bin, s.savedBin])
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
       <h1 className="mr-2 text-sm font-bold tracking-wide">REMAP<span className="text-accent">ECU</span></h1>
-      <button className="btn" onClick={() => openWith('.bin,.ori,.mod,.rom', async f => {
-        const bytes = await readBytes(f)
-        if (confirmDiscard()) s.loadBin(bytes, f.name)
+      <button className="btn" onClick={() => openWith(IMAGE_FILES, async f => {
+        const image = await readImage(f)
+        if (image && confirmDiscard()) s.loadBin(image.bin, f.name, image.layout)
       })}>Buka BIN</button>
-      <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(await f.text(), f.name))}>Buka XDF</button>
+      <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(decodeXdf(await readBytes(f)), f.name))}>Buka XDF</button>
       <button className="btn" onClick={() => confirmDiscard() && loadSampleProject()}>Muat sample</button>
       <button className="btn" title="Hapus sesi tersimpan dan mulai ulang dari sample" onClick={() => void resetSession()}>Reset sesi</button>
       <button className="btn" disabled={!s.bin} onClick={exportBin}>Ekspor BIN</button>
+      <select className="field" aria-label="Format ekspor" disabled={!s.bin} value={s.exportFormat} onChange={e => s.setExportFormat(e.target.value as FileFormat)}>
+        {(Object.keys(FORMATS) as FileFormat[]).map(k => <option key={k} value={k}>{FORMATS[k].label}</option>)}
+      </select>
       <span className="mx-1 h-5 border-l border-line" />
       <button className="btn" disabled={!s.undoStack.length} title={s.undoStack.at(-1)?.label} onClick={s.undo}>Undo</button>
       <button className="btn" disabled={!s.redoStack.length} title={s.redoStack.at(-1)?.label} onClick={s.redo}>Redo</button>

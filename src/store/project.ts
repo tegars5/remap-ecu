@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { applyPatches, blockFits, hex } from '../core/binary.ts'
 import { checksumPatch, verifyChecksum } from '../core/checksum.ts'
+import type { FileFormat, Layout } from '../core/hexFormats.ts'
 import { cellAtOffset, writeCells, type Rect } from '../core/table.ts'
 import type { ChecksumDef, Patch, XdfDefinition, XdfItem } from '../core/types.ts'
 import { parseXdf } from '../core/xdf.ts'
@@ -15,8 +16,12 @@ export interface ProjectState {
   binName: string
   /** BIN pada saat dibuka atau terakhir diekspor, untuk mendeteksi perubahan. */
   savedBin: Uint8Array | null
+  /** Alamat dan celah dari file Intel HEX atau S-Record asal; null untuk file binary. */
+  binLayout: Layout | null
+  exportFormat: FileFormat
   ref: Uint8Array | null
   refName: string
+  refLayout: Layout | null
   /** Referensi berasal dari sample project, bukan file pengguna. */
   refIsSample: boolean
   def: XdfDefinition | null
@@ -39,8 +44,8 @@ export interface ProjectState {
   setTab: (tab: Tab) => void
   notify: (kind: Toast['kind'], text: string) => void
   dismiss: () => void
-  loadBin: (bytes: Uint8Array, name: string) => void
-  loadRef: (bytes: Uint8Array, name: string) => void
+  loadBin: (bytes: Uint8Array, name: string, layout?: Layout | null) => void
+  loadRef: (bytes: Uint8Array, name: string, layout?: Layout | null) => void
   loadXdf: (xml: string, name: string) => void
   loadProject: (p: { bin: Uint8Array; binName: string; ref: Uint8Array; refName: string; xml: string; xdfName: string }) => void
   /** Lanjutkan sesi tersimpan. false jika XDF-nya tidak terbaca; BIN tetap dipulihkan. */
@@ -58,13 +63,14 @@ export interface ProjectState {
   redo: () => void
   setChecksums: (c: ChecksumDef[]) => void
   setAutoChecksum: (on: boolean) => void
+  setExportFormat: (format: FileFormat) => void
   fixChecksums: () => boolean
   markSaved: () => void
 }
 
 /** Bagian project yang bertahan setelah halaman dimuat ulang. Riwayat undo tidak termasuk. */
 export const SESSION_KEYS = [
-  'bin', 'binName', 'savedBin', 'ref', 'refName', 'refIsSample', 'xdfText', 'xdfName', 'isSample', 'checksums', 'autoChecksum', 'selectedId',
+  'bin', 'binName', 'savedBin', 'binLayout', 'exportFormat', 'ref', 'refName', 'refLayout', 'refIsSample', 'xdfText', 'xdfName', 'isSample', 'checksums', 'autoChecksum', 'selectedId',
 ] as const satisfies (keyof ProjectState)[]
 export type Session = Pick<ProjectState, (typeof SESSION_KEYS)[number]>
 
@@ -72,8 +78,8 @@ const ORIGIN: Rect = { r0: 0, c0: 0, r1: 0, c1: 0 }
 const MAX_HISTORY = 200
 let toastKey = 0
 
-const fileState = (bin: Uint8Array, name: string) => ({
-  bin, binName: name, savedBin: bin, undoStack: [], redoStack: [], hexCursor: 0,
+const fileState = (bin: Uint8Array, name: string, binLayout: Layout | null = null) => ({
+  bin, binName: name, savedBin: bin, binLayout, exportFormat: binLayout?.format ?? 'bin' as const, undoStack: [], redoStack: [], hexCursor: 0,
 })
 const xdfState = (def: XdfDefinition, xdfText: string, name: string) => ({
   def, xdfText, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
@@ -85,7 +91,7 @@ const withoutSample = { def: null, xdfText: '', xdfName: '', checksums: [], sele
 const SAMPLE_REMOVED = 'XDF dan checksum sample dilepas. Buka XDF yang cocok dengan BIN ini.'
 
 const EMPTY = {
-  bin: null, binName: '', savedBin: null, ref: null, refName: '', refIsSample: false, def: null, xdfText: '', xdfName: '', isSample: false,
+  bin: null, binName: '', savedBin: null, binLayout: null, exportFormat: 'bin', ref: null, refName: '', refLayout: null, refIsSample: false, def: null, xdfText: '', xdfName: '', isSample: false,
   checksums: [], autoChecksum: true, selectedId: null, rect: ORIGIN, hexCursor: 0, selectionFrom: 'editor',
   undoStack: [], redoStack: [], tab: 'editor', toast: null,
 } satisfies Partial<ProjectState>
@@ -97,17 +103,17 @@ export const useProject = create<ProjectState>()((set, get) => ({
   notify: (kind, text) => set({ toast: { kind, text, key: ++toastKey } }),
   dismiss: () => set({ toast: null }),
 
-  loadBin: (bytes, name) => {
+  loadBin: (bytes, name, layout = null) => {
     if (!bytes.length) throw new Error('File BIN kosong')
     // File baru menjadi referensi awal sehingga Compare menunjukkan editan sejak dibuka.
     const { isSample, notify } = get()
-    set({ ...fileState(bytes, name), ref: bytes, refName: `${name} (asli)`, refIsSample: false, ...(isSample && withoutSample) })
+    set({ ...fileState(bytes, name, layout), ref: bytes, refName: `${name} (asli)`, refLayout: layout, refIsSample: false, ...(isSample && withoutSample) })
     if (isSample) notify('info', SAMPLE_REMOVED)
     warnMisfit(get)
   },
-  loadRef: (bytes, name) => {
+  loadRef: (bytes, name, layout = null) => {
     if (!bytes.length) throw new Error('File BIN kosong')
-    set({ ref: bytes, refName: name, refIsSample: false })
+    set({ ref: bytes, refName: name, refLayout: layout, refIsSample: false })
     const { bin, notify } = get()
     if (bin && bin.length !== bytes.length) {
       notify('warn', `Ukuran referensi (${bytes.length} byte) berbeda dari BIN kerja (${bin.length} byte)`)
@@ -121,7 +127,7 @@ export const useProject = create<ProjectState>()((set, get) => ({
   },
   loadProject: p => {
     const def = parseXdf(p.xml)
-    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xml, p.xdfName), ref: p.ref, refName: p.refName, isSample: true, refIsSample: true })
+    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xml, p.xdfName), ref: p.ref, refName: p.refName, refLayout: null, isSample: true, refIsSample: true })
   },
   restore: s => {
     if (s.bin && !(s.bin instanceof Uint8Array)) throw new Error('data sesi rusak')
@@ -138,10 +144,10 @@ export const useProject = create<ProjectState>()((set, get) => ({
   },
   reset: () => set(EMPTY),
   swapRef: () => {
-    const { bin, ref, binName, refName, isSample, refIsSample, notify } = get()
+    const { bin, ref, binName, refName, binLayout, refLayout, isSample, refIsSample, notify } = get()
     if (!bin || !ref) return
     const foreign = isSample && !refIsSample
-    set({ ...fileState(ref, refName), ref: bin, refName: binName, ...(foreign && withoutSample) })
+    set({ ...fileState(ref, refName, refLayout), ref: bin, refName: binName, refLayout: binLayout, ...(foreign && withoutSample) })
     if (foreign) notify('info', SAMPLE_REMOVED)
   },
 
@@ -199,6 +205,7 @@ export const useProject = create<ProjectState>()((set, get) => ({
 
   setChecksums: checksums => set({ checksums }),
   setAutoChecksum: autoChecksum => set({ autoChecksum }),
+  setExportFormat: exportFormat => set({ exportFormat }),
   fixChecksums: () => {
     const { checksums, notify } = get()
     try {

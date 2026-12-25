@@ -35,10 +35,13 @@ function sameBytes(b: DataBlock, work: Uint8Array, ref: Uint8Array): boolean {
   return true
 }
 
+/** Blok item beserta blok lain yang ikut menentukan nilainya. */
+const blocksOf = (item: XdfItem) => (item.kind === 'flag' || !item.conv.deps ? [item.block] : [item.block, ...item.conv.deps])
+
 function diffItem(item: XdfItem, work: Uint8Array, ref: Uint8Array): ItemDiff | null {
   if (!blockFits(item.block, work.length) || !blockFits(item.block, ref.length)) return null
   // Byte yang sama pasti menghasilkan nilai yang sama, jadi konversi tidak diperlukan.
-  if (sameBytes(item.block, work, ref)) return null
+  if (blocksOf(item).every(b => sameBytes(b, work, ref))) return null
   if (item.kind === 'flag') {
     const a = readFlag(work, item)
     return a === readFlag(ref, item) ? null : { item, changed: 1, total: 1, maxDelta: a ? 1 : -1 }
@@ -85,7 +88,7 @@ export function createItemDiffer(compute = diffItem): typeof diffItems {
     const prev = last?.def === def && last.ref === ref && last.work.length === work.length ? last : null
     if (prev?.work === work) return prev.out
     const regions = prev && diffRegions(prev.work, work)
-    const each = def.items.map((item, i) => (prev && !touches(item.block, regions!) ? prev.each[i] : compute(item, work, ref)))
+    const each = def.items.map((item, i) => (prev && !blocksOf(item).some(b => touches(b, regions!)) ? prev.each[i] : compute(item, work, ref)))
     last = { def, work, ref, each, out: present(each) }
     return last.out
   }

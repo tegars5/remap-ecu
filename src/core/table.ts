@@ -6,9 +6,13 @@ export interface Rect { r0: number; c0: number; r1: number; c1: number }
 
 export type CellOp = '+' | '-' | '*' | '%' | '='
 
+/** Konversi yang berlaku untuk tiap sel pada BIN ini. */
+export const cellConversions = (bin: Uint8Array, conv: Conversion) => conv.bind?.(bin) ?? (() => conv)
+
 export function readGrid(bin: Uint8Array, block: DataBlock, conv: Conversion): number[][] {
+  const at = cellConversions(bin, conv)
   return Array.from({ length: block.rows }, (_, r) =>
-    Array.from({ length: block.cols }, (_, c) => conv.toPhysical(readRaw(bin, cellAddress(block, r, c), block.format))))
+    Array.from({ length: block.cols }, (_, c) => at(r, c).toPhysical(readRaw(bin, cellAddress(block, r, c), block.format))))
 }
 
 /** Nilai numerik axis; label non-angka menghasilkan indeksnya. */
@@ -97,7 +101,7 @@ export function writeCells(
   bin: Uint8Array, block: DataBlock, conv: Conversion, row: number, col: number, values: (number | null)[][],
 ): WriteResult {
   const res: WriteResult = { patches: [], clipped: 0, unchanged: 0 }
-  if (!conv.toRaw) throw new Error('Item ini read-only')
+  const at = cellConversions(bin, conv)
   if (!blockFits(block, bin.length)) throw new Error('Alamat item di luar ukuran BIN')
   values.forEach((line, i) => line.forEach((v, j) => {
     const r = row + i
@@ -106,10 +110,12 @@ export function writeCells(
     if (!Number.isFinite(v)) throw new Error('Nilai bukan angka yang valid')
     const offset = cellAddress(block, r, c)
     const before = readRaw(bin, offset, block.format)
-    const raw = conv.toRaw!(v)
+    const { toPhysical, toRaw } = at(r, c)
+    if (!toRaw) throw new Error('Persamaan sel ini tidak bisa dibalik, jadi nilainya read-only')
+    const raw = toRaw(v)
     // Terbatas = hasil meleset lebih dari satu langkah raw ke arah mana pun.
-    const got = conv.toPhysical(raw)
-    const step = Math.max(...[raw - 1, raw + 1].map(n => Math.abs(conv.toPhysical(n) - got)).filter(Number.isFinite), 0)
+    const got = toPhysical(raw)
+    const step = Math.max(...[raw - 1, raw + 1].map(n => Math.abs(toPhysical(n) - got)).filter(Number.isFinite), 0)
     if (!block.format.float && Math.abs(got - v) > step * 0.51 + 1e-9) res.clipped++
     if (raw === before) { res.unchanged++; return }
     res.patches.push({ offset, bytes: encodeRaw(raw, block.format) })
@@ -139,6 +145,16 @@ export function cellAtOffset(block: DataBlock, offset: number): { row: number; c
   return null
 }
 
+/** Semua offset byte yang ditempati blok. */
+export function* blockBytes(b: DataBlock): Generator<number> {
+  for (let r = 0; r < b.rows; r++) {
+    for (let c = 0; c < b.cols; c++) {
+      const a = cellAddress(b, r, c)
+      for (let k = 0; k < b.format.bits / 8; k++) yield a + k
+    }
+  }
+}
+
 /** Semua offset byte milik item, atau hanya yang ada di dalam pilihan. */
 export function itemBytes(item: XdfItem, rect?: Rect): Set<number> {
   const b = item.block
@@ -156,13 +172,15 @@ export function itemBytes(item: XdfItem, rect?: Rect): Set<number> {
 /** Nilai sel setelah raw digeser satu langkah ke arah nilai fisik yang lebih besar (dir=1) atau kecil (dir=-1). */
 export function stepCells(bin: Uint8Array, block: DataBlock, conv: Conversion, s: Rect, dir: 1 | -1): number[][] {
   const [min, max] = rawRange(block.format)
+  const at = cellConversions(bin, conv)
   const out: number[][] = []
   for (let r = s.r0; r <= s.r1; r++) {
     const line: number[] = []
     for (let c = s.c0; c <= s.c1; c++) {
       const raw = readRaw(bin, cellAddress(block, r, c), block.format)
-      const now = conv.toPhysical(raw)
-      const near = [raw - 1, raw + 1].filter(n => n >= min && n <= max).map(conv.toPhysical)
+      const { toPhysical } = at(r, c)
+      const now = toPhysical(raw)
+      const near = [raw - 1, raw + 1].filter(n => n >= min && n <= max).map(toPhysical)
       line.push(near.find(v => (v - now) * dir > 0) ?? now)
     }
     out.push(line)

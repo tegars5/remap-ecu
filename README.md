@@ -45,6 +45,14 @@ pulih saat halaman dibuka lagi. Riwayat undo dan rekaman log tidak ikut disimpan
 terakhir menyimpan yang dipulihkan. **Reset sesi** menghapusnya dan memulai ulang dari sample; pakai ini di komputer bersama.
 Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
 
+## Format file
+
+- **Buka BIN** dan **Buka referensi** menerima BIN, Intel HEX (`.hex`), dan Motorola S-Record (`.s19`, `.s28`, `.s37`, `.srec`, `.mot`).
+  Format dikenali dari isinya. File dengan checksum record yang salah atau yang terpotong ditolak.
+- Jika data HEX tidak mulai dari alamat 0, aplikasi menanyakan alamat yang menjadi offset 0. Isi sesuai BIN yang dipakai XDF Anda.
+- Pilih format di samping **Ekspor BIN**. Alamat, celah, dan alamat mulai program dari file asal dipertahankan; celah tampil sebagai `FF`.
+- XDF dibaca sebagai UTF-8, UTF-16, atau Windows-1252 (file lama).
+
 ## Pintasan di tabel
 
 | Tombol | Aksi |
@@ -91,7 +99,11 @@ Impor log menerima CSV dengan kolom waktu (`time_s` atau `time_ms`) dan kolom se
 
 ## Batasan XDF
 
-- Persamaan per-sel dan persamaan dengan variabel tertaut belum didukung; itemnya tampil sebagai nilai raw dan read-only.
+- Persamaan per-sel, per-baris, dan per-kolom didukung, begitu juga variabel tertaut (`link` ke constant atau flag, `address` 8-bit)
+  dan fungsi `CELL`, `THIS`, `THAT`, `ROW`, `COL`, `INDEX`.
+- Tabel yang selnya dihitung dari sel lain (misalnya axis kumulatif Bosch Motronic) tampil dengan nilai benar tetapi read-only.
+- Persamaan yang artinya tidak pasti tidak ditebak: itemnya tampil sebagai nilai raw dan read-only, dengan alasannya di daftar peringatan.
+- `XDFFUNCTION` dan skema XDF lama versi 0.50 belum dibaca; itemnya dilewati dengan peringatan.
 - Plugin checksum TunerPro (`.dll`) tidak bisa dijalankan. Pilih algoritma dan region secara manual di tab **Checksum**.
   Jika checksum belum diatur, ekspor tetap berjalan dengan peringatan.
 - Tracing butuh axis yang dikenali dari judul atau satuannya: RPM, TPS, coolant, atau tegangan aki.

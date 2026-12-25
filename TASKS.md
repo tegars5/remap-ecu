@@ -52,3 +52,9 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Engine histogram AFR per sel
 - [x] Filter kualitas data
 - [x] Usulan koreksi dengan batas aman, preview, dan tombol terapkan
+
+## Fase 9: Kompatibilitas XDF asli dan format file (#9)
+- [x] Persamaan per-sel dan variabel tertaut
+- [x] Encoding Windows-1252 dan UTF-16 untuk XDF
+- [x] Impor/ekspor Intel HEX dan Motorola S-Record
+- [x] Fixture, unit test, dan smoke test

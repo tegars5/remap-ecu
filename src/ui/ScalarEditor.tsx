@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { blockFits, hex, rawRange, readRaw } from '../core/binary.ts'
-import { formatValue, readFlag, writeFlag } from '../core/table.ts'
+import { cellConversions, formatValue, readFlag, readGrid, writeFlag } from '../core/table.ts'
 import type { XdfFlag, XdfScalar } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
 
@@ -8,7 +8,8 @@ export function ScalarEditor({ item }: { item: XdfScalar }) {
   const bin = useProject(s => s.bin)!
   const ref = useProject(s => s.ref)
   const raw = readRaw(bin, item.block.address, item.block.format)
-  const value = item.conv.toPhysical(raw)
+  const { toPhysical } = cellConversions(bin, item.conv)(0, 0)
+  const value = toPhysical(raw)
   const shown = formatValue(value, item.decimals)
   const [text, setText] = useState(shown)
   useEffect(() => setText(shown), [shown, item, bin])
@@ -22,8 +23,8 @@ export function ScalarEditor({ item }: { item: XdfScalar }) {
     }
     useProject.getState().writeValues('Set', item, 0, 0, [[v]])
   }
-  const limits = rawRange(item.block.format).map(item.conv.toPhysical).sort((a, b) => a - b)
-  const refValue = ref ? item.conv.toPhysical(readRaw(ref, item.block.address, item.block.format)) : NaN
+  const limits = rawRange(item.block.format).map(toPhysical).sort((a, b) => a - b)
+  const refValue = ref ? readGrid(ref, item.block, item.conv)[0][0] : NaN
   return (
     <div className="p-4">
       <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); save() }}>
