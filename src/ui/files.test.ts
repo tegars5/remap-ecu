@@ -4,7 +4,7 @@ import type { ChecksumDef } from '../core/types.ts'
 import { toIntelHex, toSRecord } from '../core/hexFormats.ts'
 import { useProject } from '../store/project.ts'
 import { useRt } from '../store/rt.ts'
-import { confirmDiscardLog, encodeImage, exportName, exportNotice, readImage } from './files.ts'
+import { confirmDiscardLog, encodeImage, exportName, exportNotice, pickFile, readImage } from './files.ts'
 
 afterEach(() => vi.restoreAllMocks())
 const sum = (algorithm: string | null): ChecksumDef => ({ title: '', algorithm, start: 0, end: 1, store: 2, lsbFirst: false })
@@ -58,4 +58,17 @@ it('format ekspor mengikuti file yang dibuka, termasuk setelah ditukar dengan re
   p().swapRef()
   expect([p().exportFormat, p().binLayout, p().refLayout]).toEqual(['bin', null, layout])
   p().reset()
+})
+it('pemilih file tetap di dokumen selama terbuka dan dibersihkan setelahnya', async () => {
+  const click = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(() => {})
+  const inputs = () => document.querySelectorAll<HTMLInputElement>('input[type=file]')
+  void pickFile('.bin')
+  // Pemilih lama yang ditinggalkan tidak menumpuk.
+  const picked = pickFile('.xdf')
+  expect(click).toHaveBeenCalledTimes(2)
+  expect(inputs()).toHaveLength(1)
+  expect(inputs()[0].accept).toBe('.xdf')
+  inputs()[0].dispatchEvent(new Event('cancel'))
+  await expect(picked).resolves.toBeNull()
+  expect(inputs()).toHaveLength(0)
 })

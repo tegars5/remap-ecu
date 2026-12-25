@@ -80,6 +80,7 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Token, hierarki tombol, tab, pill status, sidebar, dan kartu scalar; `DESIGN.md` diperbarui
 - [x] Unit test, smoke test tata letak, dan media README
 
-## Fase 14: Smoke test melaporkan semua kegagalan (#19)
+## Fase 14: Pemilih file dan laporan smoke test (#19)
+- [x] Elemen pemilih file tetap hidup selama dialog terbuka
 - [x] Error di luar skenario menjadi anotasi CI
 - [x] Kegagalan menutup browser hanya menjadi peringatan

@@ -442,6 +442,20 @@ const scenarios = {
     check('ekspor S-Record mempertahankan alamat dan hanya mengubah sel yang diedit', diff.join() === String(0x122) && saved.bin[0x122] === 80
       && JSON.stringify(saved.layout.ranges) === JSON.stringify(ranges), `${diff} ${JSON.stringify(saved.layout.ranges)}`)
   },
+  async picker({ page, choose, body }) {
+    // Memori dibersihkan saat pemilih file terbuka; dulu elemen input ikut terbuang dan pilihan pengguna hilang.
+    const cdp = await page.createCDPSession()
+    await cdp.send('Page.enable')
+    await cdp.send('DOM.enable')
+    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true })
+    const opened = new Promise(r => cdp.once('Page.fileChooserOpened', r))
+    await choose('Menu File', 'Buka BIN')
+    const { backendNodeId } = await opened
+    for (let i = 0; i < 2; i++) await cdp.send('HeapProfiler.collectGarbage')
+    const error = await cdp.send('DOM.setFileInputFiles', { files: [resolve('public/samples/demo-stock.bin')], backendNodeId }).then(() => '', e => e.message)
+    if (error) return check('file terbuka walau memori dibersihkan', false, error)
+    await eventually('file terbuka walau memori dibersihkan', async () => (await body()).includes('demo-stock.bin'))
+  },
   async files(ctx) {
     const { page, click, cell, body, wait } = ctx
     const out = resolve('.smoke/demo-stock-edit.bin')

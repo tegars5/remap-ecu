@@ -2,7 +2,8 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
-## 2026-12-26: Penyebab kegagalan smoke test terlihat (#19)
+## 2026-12-26: File yang dipilih tidak lagi hilang (#19)
+- Membuka BIN, XDF, referensi, atau CSV kadang tidak bereaksi karena browser membuang elemen pemilih file saat dialognya masih terbuka. Bug ini juga membuat smoke test di CI gagal acak.
 - Error yang lolos dari pemeriksaan smoke test kini dilaporkan sebagai anotasi CI, dan kegagalan menutup Chrome setelah semua uji selesai tidak lagi menggagalkan deploy.
 
 ## 2026-12-26: Perombakan UI/UX (#17)
