@@ -1,4 +1,4 @@
-import { isDirty, useProject } from '../store/project.ts'
+import { isDirty, isXdfDirty, useProject } from '../store/project.ts'
 import { createAutosave, useSession } from '../store/session.ts'
 import { idbStorage } from '../store/sessionDb.ts'
 import { loadSampleProject } from './sample.ts'
@@ -15,7 +15,7 @@ export async function startSession() {
       const { restore, notify } = useProject.getState()
       const readable = restore(session)
       const s = useProject.getState()
-      if (readable && (!s.isSample || isDirty(s))) notify('info', `Sesi terakhir dipulihkan: ${s.binName || s.xdfName}`)
+      if (readable && (!s.isSample || isDirty(s) || isXdfDirty(s))) notify('info', `Sesi terakhir dipulihkan: ${s.binName || s.xdfName}`)
     }
   } catch (e) {
     useProject.getState().notify('warn', `Sesi terakhir tidak bisa dibaca: ${(e as Error).message}`)
@@ -33,4 +33,4 @@ export async function resetSession() {
 }
 
 /** Editan hanya hilang saat halaman ditutup jika belum diekspor dan belum tersimpan di sesi. */
-export const hasUnsavedEdits = () => isDirty(useProject.getState()) && useSession.getState().status !== 'saved'
+export const hasUnsavedEdits = () => (isDirty(useProject.getState()) || isXdfDirty(useProject.getState())) && useSession.getState().status !== 'saved'

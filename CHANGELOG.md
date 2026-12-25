@@ -2,6 +2,15 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: XDF builder (#11)
+- Hex viewer: pilih rentang byte dengan drag, Shift+klik, atau Shift+panah, lalu **Buat Parameter dari Pilihan**. Ukuran data, urutan byte, dan dimensi ditebak dari isinya.
+- Tambah, ubah, dan hapus definisi tabel, scalar, dan flag dengan preview nilai dari BIN. Tanpa XDF, parameter pertama membuat XDF baru.
+- **Ekspor XDF**. Hanya bagian yang diedit yang ditulis ulang; elemen lain, termasuk yang belum didukung, tetap utuh. Pengaturan checksum pengguna ikut diekspor.
+- Perubahan definisi masuk riwayat undo/redo dan sesi otomatis, dan dikonfirmasi sebelum dibuang.
+- Axis berselang-seling (jarak titik di `mmedmajorstridebits`) kini terbaca benar.
+- Membaca XDF besar jauh lebih cepat karena persamaan yang sama tidak dihitung ulang.
+- Notifikasi pindah ke kanan bawah agar tidak menutupi tombol di atas editor.
+
 ## 2026-12-26: Kompatibilitas XDF asli dan format file (#9)
 - Persamaan XDF per-sel, per-baris, dan per-kolom, variabel tertaut (`link`, `address`), serta fungsi `CELL`, `THIS`, `THAT`, `ROW`, `COL`, `INDEX`, `MROUND`, operator bit, dan pemisah `;`.
 - Pada 23 XDF publik, item yang hanya tampil sebagai nilai raw turun dari 137 menjadi 3; nilai item lain tidak berubah.

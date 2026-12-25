@@ -9,10 +9,10 @@
 
 ## Arsitektur
 ```
-src/core/      logika murni: binary, mathExpr, cellMath, xdf, xdfText, hexFormats, table, checksum, compare
+src/core/      logika murni: binary, mathExpr, cellMath, xdf, xdfText, xdfWrite, guess, hexFormats, table, checksum, compare
 src/rt/        real-time: simulator, protocol serial, source, log CSV, playback, tracing
 src/sample/    generator sample project (deterministik)
-src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback), session.ts + sessionDb.ts (simpan otomatis)
+src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback), session.ts + sessionDb.ts (simpan otomatis), builder.ts (dialog definisi)
 src/ui/        komponen React
 scripts/       generator sample dan smoke test
 ```
@@ -29,6 +29,7 @@ Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`,
 8. Fitur inti baru wajib punya unit test. Test dan build harus hijau sebelum commit.
 9. Warna dan gaya mengikuti `DESIGN.md`.
 10. State project yang harus bertahan setelah reload ditambahkan ke `SESSION_KEYS`; nilainya harus bisa di-clone (tanpa fungsi).
+11. `xdfText` adalah sumber definisi. Ubah lewat `applyDraft`/`removeItem` di `xdfWrite.ts`, yang hanya menulis bagian yang berubah agar elemen XDF yang tidak dikenal tidak hilang.
 
 ## Alur kerja & tracking
 1. Sebelum mulai fitur atau perbaikan baru, buat GitHub Issue lewat GitHub MCP dan catat itemnya di `TASKS.md` dengan status `- [ ]`.

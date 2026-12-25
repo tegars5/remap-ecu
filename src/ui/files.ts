@@ -1,7 +1,8 @@
 import { hex } from '../core/binary.ts'
 import { FORMATS, parseAddressed, suggestBase, toImage, toIntelHex, toSRecord, type FileFormat, type Layout } from '../core/hexFormats.ts'
 import type { ChecksumDef } from '../core/types.ts'
-import { isDirty, useProject, type Toast } from '../store/project.ts'
+import { withChecksums, xdfFileText } from '../core/xdfWrite.ts'
+import { isDirty, isXdfDirty, useProject, type Toast } from '../store/project.ts'
 import { hasUnsavedLog, useRt } from '../store/rt.ts'
 
 const MAX_BYTES = 32 * 1024 * 1024
@@ -61,8 +62,12 @@ export async function readImage(f: File, ask: (text: string, suggestion: string)
   return toImage(parsed, base)
 }
 
-export const confirmDiscard = () =>
-  !isDirty(useProject.getState()) || window.confirm('Perubahan pada BIN belum diekspor. Lanjutkan dan buang perubahan?')
+/** `xdf`: apakah tindakan ini juga mengganti XDF. */
+export function confirmDiscard({ bin = true, xdf = false } = {}) {
+  const s = useProject.getState()
+  const lost = [bin && isDirty(s) && 'BIN', xdf && isXdfDirty(s) && 'definisi XDF'].filter(Boolean)
+  return !lost.length || window.confirm(`Perubahan pada ${lost.join(' dan ')} belum diekspor. Lanjutkan dan buang perubahan?`)
+}
 
 export const confirmDiscardLog = () =>
   !hasUnsavedLog(useRt.getState()) || window.confirm('Rekaman belum diekspor ke CSV. Lanjutkan dan buang rekaman?')
@@ -99,4 +104,17 @@ export function exportBin() {
   markSaved()
   const { kind, text } = exportNotice(name, checksums, s.autoChecksum)
   notify(kind, text)
+}
+
+export function exportXdf() {
+  const { def, xdfText, xdfName, checksums, markXdfSaved, notify } = useProject.getState()
+  if (!def) return
+  const name = `${xdfName.replace(/\.(xdf|xml)$/i, '').replace(/-edit$/, '')}-edit.xdf`
+  try {
+    download(name, xdfFileText(withChecksums(xdfText, checksums)), 'application/xml')
+  } catch (e) {
+    return notify('error', `Gagal mengekspor ${name}: ${(e as Error).message}`)
+  }
+  markXdfSaved()
+  notify('info', `${name} diekspor`)
 }

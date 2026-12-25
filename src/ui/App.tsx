@@ -7,6 +7,7 @@ import { ComparePanel } from './ComparePanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { EditorPanel } from './EditorPanel.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
+import { DraftDialog } from './DraftDialog.tsx'
 import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
@@ -29,7 +30,7 @@ function ToastView() {
   }, [toast, dismiss])
   if (!toast) return null
   return (
-    <div role="status" className={`fixed top-14 right-4 z-50 flex max-w-md items-start gap-3 border border-l-4 bg-raised p-3 ${TOAST[toast.kind]}`}>
+    <div role="status" className={`fixed right-4 bottom-24 z-50 flex max-w-md items-start gap-3 border border-l-4 bg-raised p-3 ${TOAST[toast.kind]}`}>
       <p><strong>{TOAST_LABEL[toast.kind]}:</strong> {toast.text}</p>
       <button className="btn" onClick={dismiss}>Tutup</button>
     </div>
@@ -50,6 +51,7 @@ export function App() {
       void startSession()
     }
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input, select, textarea')) return
       const k = e.key.toLowerCase()
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); useProject.getState().undo() }
@@ -89,6 +91,7 @@ export function App() {
         </main>
       </div>
       <RtBar />
+      <DraftDialog />
       <ToastView />
     </div>
   )

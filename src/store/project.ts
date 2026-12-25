@@ -5,11 +5,13 @@ import type { FileFormat, Layout } from '../core/hexFormats.ts'
 import { cellAtOffset, writeCells, type Rect } from '../core/table.ts'
 import type { ChecksumDef, Patch, XdfDefinition, XdfItem } from '../core/types.ts'
 import { parseXdf } from '../core/xdf.ts'
+import { applyDraft, newXdf, removeItem, type ItemDraft } from '../core/xdfWrite.ts'
 
 export type Tab = 'editor' | 'hex' | 'compare' | 'checksum' | 'dashboard' | 'afr'
 export interface Toast { kind: 'info' | 'warn' | 'error'; text: string; key: number }
 
-interface HistoryEntry { label: string; forward: Patch[]; backward: Patch[] }
+interface XdfFile { xdfText: string; xdfName: string }
+interface HistoryEntry { label: string; forward: Patch[]; backward: Patch[]; xdf?: { before: XdfFile; after: XdfFile } }
 
 export interface ProjectState {
   bin: Uint8Array | null
@@ -27,6 +29,8 @@ export interface ProjectState {
   def: XdfDefinition | null
   /** Isi file XDF; `def` berisi fungsi sehingga tidak bisa disimpan di sesi. */
   xdfText: string
+  /** Isi XDF pada saat dibuka atau terakhir diekspor. */
+  savedXdf: string
   xdfName: string
   isSample: boolean
   checksums: ChecksumDef[]
@@ -59,6 +63,9 @@ export interface ProjectState {
   /** Satu-satunya jalan untuk mengubah BIN. */
   commit: (label: string, patches: Patch[]) => void
   writeValues: (label: string, item: XdfItem, row: number, col: number, values: (number | null)[][]) => void
+  /** Tambah (`id` null) atau ubah definisi parameter. Melempar error jika definisinya tidak bisa dipakai. */
+  saveItem: (id: string | null, draft: ItemDraft) => void
+  deleteItem: (id: string) => void
   undo: () => void
   redo: () => void
   setChecksums: (c: ChecksumDef[]) => void
@@ -66,11 +73,12 @@ export interface ProjectState {
   setExportFormat: (format: FileFormat) => void
   fixChecksums: () => boolean
   markSaved: () => void
+  markXdfSaved: () => void
 }
 
 /** Bagian project yang bertahan setelah halaman dimuat ulang. Riwayat undo tidak termasuk. */
 export const SESSION_KEYS = [
-  'bin', 'binName', 'savedBin', 'binLayout', 'exportFormat', 'ref', 'refName', 'refLayout', 'refIsSample', 'xdfText', 'xdfName', 'isSample', 'checksums', 'autoChecksum', 'selectedId',
+  'bin', 'binName', 'savedBin', 'binLayout', 'exportFormat', 'ref', 'refName', 'refLayout', 'refIsSample', 'xdfText', 'savedXdf', 'xdfName', 'isSample', 'checksums', 'autoChecksum', 'selectedId',
 ] as const satisfies (keyof ProjectState)[]
 export type Session = Pick<ProjectState, (typeof SESSION_KEYS)[number]>
 
@@ -82,19 +90,30 @@ const fileState = (bin: Uint8Array, name: string, binLayout: Layout | null = nul
   bin, binName: name, savedBin: bin, binLayout, exportFormat: binLayout?.format ?? 'bin' as const, undoStack: [], redoStack: [], hexCursor: 0,
 })
 const xdfState = (def: XdfDefinition, xdfText: string, name: string) => ({
-  def, xdfText, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
+  def, xdfText, savedXdf: xdfText, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
   selectionFrom: 'editor' as const,
 })
 
 /** XDF dan checksum sample tidak boleh menempel pada BIN pengguna: koreksi otomatis akan menimpa byte yang salah. */
-const withoutSample = { def: null, xdfText: '', xdfName: '', checksums: [], selectedId: null, rect: ORIGIN, isSample: false, refIsSample: false }
+const withoutSample = { def: null, xdfText: '', savedXdf: '', xdfName: '', checksums: [], selectedId: null, rect: ORIGIN, isSample: false, refIsSample: false }
 const SAMPLE_REMOVED = 'XDF dan checksum sample dilepas. Buka XDF yang cocok dengan BIN ini.'
 
 const EMPTY = {
-  bin: null, binName: '', savedBin: null, binLayout: null, exportFormat: 'bin', ref: null, refName: '', refLayout: null, refIsSample: false, def: null, xdfText: '', xdfName: '', isSample: false,
+  bin: null, binName: '', savedBin: null, binLayout: null, exportFormat: 'bin', ref: null, refName: '', refLayout: null, refIsSample: false, def: null, xdfText: '', savedXdf: '', xdfName: '', isSample: false,
   checksums: [], autoChecksum: true, selectedId: null, rect: ORIGIN, hexCursor: 0, selectionFrom: 'editor',
   undoStack: [], redoStack: [], tab: 'editor', toast: null,
 } satisfies Partial<ProjectState>
+
+/** Nama untuk XDF yang dibuat dari BIN tanpa XDF. */
+const xdfNameFor = (binName: string) => `${binName.replace(/\.[^.]+$/, '') || 'baru'}.xdf`
+export const blankXdf = ({ binName, bin }: Pick<ProjectState, 'binName' | 'bin'>) => newXdf(binName.replace(/\.[^.]+$/, '') || 'XDF baru', bin?.length ?? 0)
+
+/** Ganti definisi tanpa menyentuh BIN dan pengaturan checksum. Pilihan dipertahankan selama itemnya masih ada. */
+const redefine = (s: ProjectState, file: XdfFile, def: XdfDefinition | null, select = s.selectedId) => ({
+  ...file, def, rect: ORIGIN, selectionFrom: 'editor' as const,
+  selectedId: def?.items.some(i => i.id === select) ? select : def?.items[0]?.id ?? null,
+})
+const withoutXdf = (stack: HistoryEntry[]) => stack.filter(e => !e.xdf)
 
 export const useProject = create<ProjectState>()((set, get) => ({
   ...EMPTY,
@@ -121,7 +140,8 @@ export const useProject = create<ProjectState>()((set, get) => ({
   },
   loadXdf: (xml, name) => {
     const def = parseXdf(xml)
-    set({ ...xdfState(def, xml, name), isSample: false })
+    // Riwayat definisi milik XDF lama tidak berlaku lagi.
+    set(s => ({ ...xdfState(def, xml, name), isSample: false, undoStack: withoutXdf(s.undoStack), redoStack: withoutXdf(s.redoStack) }))
     if (def.warnings.length) get().notify('warn', `${def.warnings.length} peringatan XDF: ${def.warnings[0]}`)
     warnMisfit(get)
   },
@@ -137,6 +157,8 @@ export const useProject = create<ProjectState>()((set, get) => ({
     const known = def?.items.some(i => i.id === s.selectedId)
     set({
       ...EMPTY, ...Object.fromEntries(SESSION_KEYS.map(k => [k, s[k] ?? EMPTY[k]])),
+      // Sesi dari versi sebelumnya belum menyimpan bagian ini.
+      savedXdf: s.savedXdf ?? s.xdfText ?? '',
       def, selectedId: known ? s.selectedId : def?.items[0]?.id ?? null,
     })
     if (problem) get().notify('warn', `XDF dari sesi terakhir tidak bisa dibaca: ${problem}`)
@@ -175,7 +197,7 @@ export const useProject = create<ProjectState>()((set, get) => ({
     if (!bin || !patches.length) return
     const next = applyPatches(bin, patches)
     const backward = patches.map(p => ({ offset: p.offset, bytes: bin.slice(p.offset, p.offset + p.bytes.length) }))
-    set({ bin: next, undoStack: [...undoStack, { label, forward: patches, backward }].slice(-MAX_HISTORY), redoStack: [] })
+    set({ bin: next, undoStack: remember(undoStack, { label, forward: patches, backward }), redoStack: [] })
   },
   writeValues: (label, item, row, col, values) => {
     const { bin, commit, notify } = get()
@@ -190,17 +212,40 @@ export const useProject = create<ProjectState>()((set, get) => ({
       notify('error', (e as Error).message)
     }
   },
+  saveItem: (id, draft) => {
+    const s = get()
+    const before = { xdfText: s.xdfText, xdfName: s.xdfName }
+    const { xml, def, item } = applyDraft(s.xdfText || blankXdf(s), id, draft)
+    if (xml === s.xdfText) return
+    const after = { xdfText: xml, xdfName: s.xdfName || xdfNameFor(s.binName) }
+    const label = `${id === null ? 'Tambah' : 'Ubah'} parameter: ${item.title}`
+    set({ ...redefine(s, after, def, item.id), undoStack: remember(s.undoStack, { label, forward: [], backward: [], xdf: { before, after } }), redoStack: [] })
+    warnBroken(get, s.def)
+  },
+  deleteItem: id => {
+    const s = get()
+    const title = s.def?.items.find(i => i.id === id)?.title
+    if (title === undefined) return
+    const { xml, def } = removeItem(s.xdfText, id)
+    const after = { xdfText: xml, xdfName: s.xdfName }
+    set({
+      ...redefine(s, after, def), redoStack: [],
+      undoStack: remember(s.undoStack, { label: `Hapus parameter: ${title}`, forward: [], backward: [], xdf: { before: { xdfText: s.xdfText, xdfName: s.xdfName }, after } }),
+    })
+    s.notify('info', `${title} dihapus dari XDF. Tekan Undo untuk mengembalikannya.`)
+    warnBroken(get, s.def)
+  },
   undo: () => {
     const { bin, undoStack, redoStack } = get()
     const entry = undoStack.at(-1)
     if (!bin || !entry) return
-    set({ bin: applyPatches(bin, entry.backward), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, entry] })
+    set({ ...rewind(get(), entry, 'before'), bin: entry.xdf ? bin : applyPatches(bin, entry.backward), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, entry] })
   },
   redo: () => {
     const { bin, undoStack, redoStack } = get()
     const entry = redoStack.at(-1)
     if (!bin || !entry) return
-    set({ bin: applyPatches(bin, entry.forward), redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, entry] })
+    set({ ...rewind(get(), entry, 'after'), bin: entry.xdf ? bin : applyPatches(bin, entry.forward), redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, entry] })
   },
 
   setChecksums: checksums => set({ checksums }),
@@ -228,7 +273,20 @@ export const useProject = create<ProjectState>()((set, get) => ({
     }
   },
   markSaved: () => set({ savedBin: get().bin }),
+  markXdfSaved: () => set({ savedXdf: get().xdfText }),
 }))
+
+const remember = (stack: HistoryEntry[], entry: HistoryEntry) => [...stack, entry].slice(-MAX_HISTORY)
+const rewind = (s: ProjectState, { xdf }: HistoryEntry, to: 'before' | 'after') =>
+  xdf && redefine(s, xdf[to], xdf[to].xdfText ? parseXdf(xdf[to].xdfText) : null)
+
+/** Mengubah satu item bisa merusak item lain yang menautkannya. */
+function warnBroken(get: () => ProjectState, before: XdfDefinition | null) {
+  const { def, notify } = get()
+  const known = new Set(before?.warnings)
+  const fresh = def?.warnings.filter(w => !known.has(w)) ?? []
+  if (fresh.length) notify('warn', `Peringatan baru pada XDF: ${fresh[0]}${fresh.length > 1 ? ` (dan ${fresh.length - 1} lainnya)` : ''}`)
+}
 
 function warnMisfit(get: () => ProjectState) {
   const { bin, def, notify } = get()
@@ -243,6 +301,8 @@ function warnMisfit(get: () => ProjectState) {
 export function isDirty({ bin, savedBin }: Pick<ProjectState, 'bin' | 'savedBin'>): boolean {
   return !!bin && !!savedBin && bin !== savedBin && bin.some((b, i) => b !== savedBin[i])
 }
+
+export const isXdfDirty = (s: Pick<ProjectState, 'xdfText' | 'savedXdf'>) => s.xdfText !== s.savedXdf
 
 export const useSelectedItem = () =>
   useProject(s => s.def?.items.find(i => i.id === s.selectedId) ?? null)

@@ -1,5 +1,5 @@
 import { readRaw, cellAddress } from './binary.ts'
-import { compile, invert, makeConversion, type Env, type Names, type Program } from './mathExpr.ts'
+import { compile, invert, makeConversion, remember, type Env, type Names, type Program } from './mathExpr.ts'
 import { blockBytes, cellConversions, readFlag } from './table.ts'
 import type { Conversion, DataBlock, XdfItem } from './types.ts'
 
@@ -33,6 +33,8 @@ const MAX_CHAIN = 300
 /** Persamaan mana yang berlaku di tiap sel: sel, lalu baris, lalu kolom, lalu umum. */
 function assign(specs: MathSpec[], block: DataBlock): MathSpec[] {
   const { rows, cols } = block
+  // Kasus paling umum: satu persamaan untuk semua sel.
+  if (specs.length === 1 && specs[0].row === undefined && specs[0].col === undefined) return Array<MathSpec>(rows * cols).fill(specs[0])
   const scopes = new Map<string, MathSpec>()
   for (const s of specs) {
     for (const [n, max, what] of [[s.row, rows, 'baris'], [s.col, cols, 'kolom']] as const) {
@@ -64,8 +66,12 @@ function compileSpec(s: MathSpec, block: DataBlock): Compiled {
   const sources = s.vars.map(v => v.source)
   const free = !program.positional && !program.usesCell && !program.slots.size && !program.refs.size
   if (!free) return { equation: s.equation, program, sources }
-  const toPhysical = (raw: number) => program.run(raw, NO_ENV)
-  return { equation: s.equation, program, sources, fixed: { equation: s.equation, toPhysical, toRaw: invert(toPhysical, block.format) } }
+  const { bits, signed, float } = block.format
+  const fixed = remember(JSON.stringify([s.equation, names, bits, signed, float, block.rows, block.cols]), () => {
+    const toPhysical = (raw: number) => program.run(raw, NO_ENV)
+    return { equation: s.equation, toPhysical, toRaw: invert(toPhysical, block.format) }
+  })
+  return { equation: s.equation, program, sources, fixed }
 }
 const NO_ENV: Env = { row: 0, col: 0, slot: () => NaN, cell: () => NaN, that: () => NaN }
 
@@ -87,8 +93,9 @@ function itemValue(bin: Uint8Array, item: XdfItem, r: number, c: number): number
 export function buildConversion(specs: MathSpec[], block: DataBlock, find: (id: number) => XdfItem): MathResult {
   if (!specs.length) return { conv: makeConversion('X', block.format) }
   const compiled = new Map<string, Compiled>()
+  const keys = new Map(specs.map(s => [s, specKey(s)]))
   const cells = assign(specs, block).map(s => {
-    const key = specKey(s)
+    const key = keys.get(s)!
     let c = compiled.get(key)
     if (!c) compiled.set(key, c = compileSpec(s, block))
     return c

@@ -65,10 +65,24 @@ Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
 | Ctrl+A, Ctrl+C, Ctrl+V | Pilih semua, salin, tempel (kompatibel spreadsheet) |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 
-Di hex viewer, klik byte lalu ketik dua digit hex.
+Di hex viewer, klik byte lalu ketik dua digit hex. Drag, Shift+klik, atau Shift+panah memilih rentang byte.
 
 Tombol **Haluskan** meredam lonjakan pada sel terpilih dengan mengikuti jarak axis. Sel di ujung tabel dipertahankan
 ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
+
+## Membuat dan mengedit definisi XDF
+
+1. Buka BIN, lalu pilih rentang byte sebuah tabel di tab **Hex** dan tekan **Buat Parameter dari Pilihan**. Bisa juga lewat
+   **Tambah** di daftar parameter.
+2. Periksa tebakan alamat, ukuran, dan dimensinya lewat preview. Data yang benar biasanya tampak halus; angka yang melompat-lompat
+   berarti alamat, urutan byte, atau jumlah kolomnya salah.
+3. Isi judul, persamaan (`X` = nilai raw), satuan, dan axis. Beri satuan seperti `RPM` dan `TPS %` agar tracing mengenali axis.
+4. Simpan. **Ubah definisi** dan **Hapus definisi** ada di atas editor, dan semuanya bisa di-undo.
+5. **Ekspor XDF** mengunduh hasilnya. Alamat di form adalah offset di file BIN; base offset XDF dihitung otomatis.
+
+Mengedit XDF yang sudah ada hanya mengubah bagian yang Anda ganti. Persamaan per-sel dan axis tertaut dipertahankan kecuali Anda
+menggantinya. Jika checksum diatur lewat tab **Checksum**, pengaturannya ikut disimpan sebagai elemen khusus aplikasi ini.
+Hasil ekspor mengikuti struktur file TunerPro, tetapi belum diuji langsung di TunerPro.
 
 ## Koreksi AFR dari log
 

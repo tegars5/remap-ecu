@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { XdfItem } from '../core/types.ts'
+import { openBuilder } from '../store/builder.ts'
 import { useProject } from '../store/project.ts'
 import { useItemDiffs } from './useItemDiffs.ts'
 
@@ -7,6 +8,7 @@ const KIND = { table: 'TBL', scalar: 'VAL', flag: 'FLG' } as const
 
 export function ParamList() {
   const def = useProject(s => s.def)
+  const hasBin = useProject(s => !!s.bin)
   const selectedId = useProject(s => s.selectedId)
   const [query, setQuery] = useState('')
 
@@ -32,12 +34,13 @@ export function ParamList() {
 
   return (
     <nav className="flex w-60 shrink-0 flex-col border-r border-line bg-panel" aria-label="Daftar parameter">
-      <div className="border-b border-line p-2">
-        <input className="field w-full" placeholder="Cari parameter" aria-label="Cari parameter" value={query} onChange={e => setQuery(e.target.value)} />
+      <div className="flex gap-2 border-b border-line p-2">
+        <input className="field min-w-0 flex-1" placeholder="Cari parameter" aria-label="Cari parameter" value={query} onChange={e => setQuery(e.target.value)} />
+        <button className="btn" disabled={!hasBin} title="Buat definisi parameter baru" onClick={() => openBuilder(null)}>Tambah</button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {!def && <p className="p-3 text-dim">Buka file XDF untuk melihat parameter.</p>}
-        {def && !groups.length && <p className="p-3 text-dim">Tidak ada parameter yang cocok.</p>}
+        {!def && <p className="p-3 text-dim">Buka file XDF untuk melihat parameter{hasBin && ', atau tekan Tambah untuk membuat definisi sendiri'}.</p>}
+        {def && !groups.length && <p className="p-3 text-dim">{def.items.length ? 'Tidak ada parameter yang cocok.' : 'XDF ini belum berisi parameter. Tekan Tambah untuk membuatnya.'}</p>}
         {groups.map(([name, items]) => (
           <section key={name}>
             <h2 className="head px-3 pt-3 pb-1">{name}</h2>
