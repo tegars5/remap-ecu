@@ -25,12 +25,12 @@ export function Gauge({ channel: c, value, alert, dangerFrom }: Props) {
         {[0, 0.25, 0.5, 0.75, 1].map(t => {
           const v = c.min + (c.max - c.min) * t
           const [x, y] = point(START + SWEEP * t, 58).split(',')
-          return <text key={t} x={x} y={Number(y) + 3} textAnchor="middle" fontSize="10" fill="#9aa5b1">{c.key === 'rpm' ? v / 1000 : v}</text>
+          return <text key={t} x={x} y={Number(y) + 3} textAnchor="middle" fontSize="10" fill="#9aa5b1">{v >= 1000 ? `${v / 1000}k` : v}</text>
         })}
         <text x="100" y="108" textAnchor="middle" fontSize="30" fontWeight="600" fill="#e6e9ec" className="num">
           {value === null ? '—' : value.toFixed(c.decimals)}
         </text>
-        <text x="100" y="126" textAnchor="middle" fontSize="11" fill="#9aa5b1">{c.key === 'rpm' ? '×1000 rpm' : c.unit}</text>
+        <text x="100" y="126" textAnchor="middle" fontSize="11" fill="#9aa5b1">{c.unit}</text>
         <text x="100" y="156" textAnchor="middle" fontSize="13" fill="#e6e9ec">{c.label}</text>
       </svg>
       {alert && (
