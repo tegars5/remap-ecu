@@ -1,16 +1,18 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-bg: #0d1013;
-  --color-panel: #14181d;
-  --color-raised: #1d232a;
-  --color-line: #2c343d;
-  --color-ink: #e6e9ec;
-  --color-dim: #9aa5b1;
+  --color-bg: #0a0c0f;
+  --color-panel: #101318;
+  --color-card: #171b21;
+  --color-elevated: #222831;
+  --color-line: #252b34;
+  --color-edge: #38424e;
+  --color-ink: #e8ebef;
+  --color-dim: #9ba6b3;
   --color-accent: #f08c2e;
   --color-good: #3fb56b;
   --color-warn: #e0b020;
-  --color-bad: #ef5b5b;
+  --color-bad: #f27474;
 }
 
 :root { color-scheme: dark; }
@@ -18,12 +20,31 @@ html, body, #root { height: 100%; }
 body { @apply bg-bg text-ink text-[13px] antialiased; }
 
 @layer components {
+  /* Tombol sekunder adalah bawaan; varian di bawahnya hanya mengubah warna. */
   .btn {
-    @apply inline-flex items-center justify-center gap-1 rounded-[3px] border border-line bg-raised px-2 py-1 text-xs whitespace-nowrap cursor-pointer
-      hover:border-dim disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line;
+    @apply inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-md border border-line bg-card px-2.5 text-xs font-medium whitespace-nowrap cursor-pointer transition-colors
+      hover:border-edge hover:bg-elevated disabled:opacity-40 disabled:pointer-events-none;
   }
-  .btn-on { @apply border-accent text-accent; }
-  .field { @apply rounded-[3px] border border-line bg-bg px-2 py-1 text-xs text-ink; }
+  .btn-primary { @apply border-accent bg-accent font-semibold text-black hover:border-[#ffa552] hover:bg-[#ffa552]; }
+  .btn-ghost { @apply border-transparent bg-transparent text-dim hover:border-transparent hover:text-ink; }
+  .btn-danger { @apply border-bad/25 bg-bad/10 text-bad hover:border-bad/50 hover:bg-bad/20; }
+  .btn-on { @apply border-accent/40 bg-accent/15 text-accent hover:border-accent/60 hover:bg-accent/20; }
+  .btn-icon { @apply w-7 px-0; }
+
+  /* Pilihan eksklusif yang saling menempel. */
+  .seg { @apply inline-flex h-7 shrink-0 items-center gap-0.5 rounded-md border border-line bg-bg p-0.5; }
+  .seg > button {
+    @apply inline-flex h-full min-w-6 items-center justify-center rounded-[5px] px-2 text-xs font-medium whitespace-nowrap text-dim cursor-pointer transition-colors
+      hover:text-ink disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .seg > button[aria-pressed='true'] { @apply bg-elevated text-ink; }
+
+  .field { @apply h-7 rounded-md border border-line bg-bg px-2 text-xs text-ink transition-colors placeholder:text-dim hover:border-edge disabled:opacity-40; }
+  textarea.field { @apply h-auto py-1.5; }
+  .pill { @apply inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full border border-line bg-card px-2 text-[11px] whitespace-nowrap; }
+  .card { @apply rounded-lg border border-line bg-card; }
+  .bar { @apply flex items-center gap-2 border-b border-line px-3 py-1.5; }
+  .divider { @apply h-4 shrink-0 border-l border-line; }
   .num { @apply font-mono tabular-nums; }
   .head { @apply text-[11px] font-semibold uppercase tracking-wider text-dim; }
 }

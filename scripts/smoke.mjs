@@ -30,11 +30,11 @@ const eventually = async (name, test, info = () => '') => {
 }
 
 /** Unggah lewat tombol di header dan arahkan unduhan ke `.smoke/`. */
-async function useFiles({ page, click, wait }) {
+async function useFiles({ page, choose, wait }) {
   const cdp = await page.createCDPSession()
   await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('.smoke'), browserContextId: page.browserContext().id })
   return async (button, file) => {
-    const [chooser] = await Promise.all([page.waitForFileChooser(), click(button, 'header')])
+    const [chooser] = await Promise.all([page.waitForFileChooser(), choose('Menu File', button)])
     await chooser.accept([resolve(file)])
     await wait(300)
   }
@@ -56,6 +56,12 @@ async function open(name) {
     click: async (text, scope = 'body') => {
       const h = await page.waitForFunction((t, s) => [...document.querySelectorAll(`${s} button`)]
         .find(b => b.textContent.trim() === t || [...b.children].some(c => c.textContent === t)), {}, text, scope)
+      await h.asElement().click()
+    },
+    /** Buka menu header atau bar bawah, lalu pilih isinya. */
+    choose: async (menu, text) => {
+      await page.click(`button[aria-label="${menu}"]`)
+      const h = await page.waitForFunction(t => [...document.querySelectorAll('[role^=menuitem]')].find(b => b.textContent === t && !b.disabled), {}, text)
       await h.asElement().click()
     },
     cell: (r, c) => page.$eval(`[data-cell="${r},${c}"]`, e => e.textContent),
@@ -84,11 +90,43 @@ const scenarios = {
     check('Escape menutup panduan', !(await isOpen()))
   },
   async editor({ page, shot, click, cell, body, wait }) {
+    const toggleHex = () => page.$$eval('main button[aria-pressed]', all => all.find(b => b.textContent === 'Hex').click())
     await eventually('sample dimuat otomatis', async () => (await body()).includes('demo-tuned.bin'))
     await eventually('checksum sample valid', async () => (await body()).includes('Checksum: valid'))
     await page.waitForSelector('[data-testid="surface"] canvas')
     await wait(800)
     await shot('editor')
+    check('panel Hex tertutup secara default', !(await page.$('[data-testid="hex-dock"]')))
+    for (const [width, height] of [[1280, 720], [1440, 900]]) {
+      await page.setViewport({ width, height })
+      await wait(500)
+      await shot(`editor-${width}`)
+      const fit = await page.evaluate(() => {
+        const box = s => document.querySelector(s).getBoundingClientRect()
+        const [grid, chart] = [document.querySelector('[data-testid="map-grid"]').parentElement, box('[data-testid="surface"]')]
+        return {
+          header: box('header').height, footer: box('footer').height, chart: Math.round(chart.width),
+          beside: chart.left >= grid.getBoundingClientRect().right,
+          scroll: grid.scrollWidth > grid.clientWidth || grid.scrollHeight > grid.clientHeight || document.documentElement.scrollWidth > innerWidth
+            || ['header', 'footer'].some(s => document.querySelector(s).scrollWidth > innerWidth),
+        }
+      })
+      check(`tata letak muat di ${width}×${height}`, fit.header < 50 && fit.footer < 55 && fit.beside && fit.chart >= 300 && !fit.scroll, JSON.stringify(fit))
+    }
+    await toggleHex()
+    await page.waitForSelector('[data-testid="hex-dock"]')
+    const dock = () => page.$eval('[data-testid="hex-dock"]', e => e.offsetHeight)
+    const tall = await dock()
+    await page.focus('[aria-label="Tinggi panel Hex"]')
+    await page.keyboard.press('ArrowUp')
+    await eventually('tinggi panel Hex bisa diatur dengan keyboard', async () => (await dock()) === tall + 18, dock)
+    const edge = await (await page.$('[aria-label="Tinggi panel Hex"]')).boundingBox()
+    await page.mouse.move(edge.x + 300, edge.y + 4)
+    await page.mouse.down()
+    await page.mouse.move(edge.x + 300, 60, { steps: 5 })
+    await page.mouse.up()
+    check('panel Hex dibatasi setengah area editor', await page.$eval('[data-testid="hex-dock"]', e => e.offsetHeight > 250 && e.offsetHeight <= e.parentElement.offsetHeight / 2 + 1), await dock())
+    await shot('editor-hex')
 
     const before = await cell(2, 2)
     await page.click('[data-cell="2,2"]')
@@ -100,6 +138,8 @@ const scenarios = {
     await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control')
     await eventually('undo mengembalikan sel', async () => (await cell(2, 2)) === before)
 
+    await toggleHex()
+    await page.waitForFunction(() => !document.querySelector('[data-testid="hex-dock"]'))
     const from = await (await page.$('[data-cell="4,4"]')).boundingBox()
     const to = await (await page.$('[data-cell="6,8"]')).boundingBox()
     await page.mouse.move(from.x + 5, from.y + 5)
@@ -132,8 +172,10 @@ const scenarios = {
     await click('Rev Limiter', 'nav')
     await page.waitForSelector('input[aria-label="Rev Limiter"]')
     await eventually('scalar terbaca', async () => (await page.$eval('input[aria-label="Rev Limiter"]', e => e.value)) === '11200')
+    await shot('scalar')
     await click('Shift Light', 'nav')
     await eventually('flag tampil', async () => (await body()).includes('Mask 0x08'))
+    await shot('flag')
     await click('Coolant Fuel Correction', 'nav')
     await wait(200)
     await shot('curve')
@@ -151,7 +193,7 @@ const scenarios = {
     await eventually('koreksi checksum', async () => (await body()).includes('Checksum: valid'))
     await shot('checksum')
   },
-  async rt({ page, shot, click, body, wait }) {
+  async rt({ page, shot, click, choose, body, wait }) {
     const rpm = () => page.$eval('[data-testid="readouts"]', e => Number(/RPM (\d+)/.exec(e.textContent)?.[1]))
     await page.select('select[aria-label="Mode simulator"]', 'pull')
     await click('Mulai')
@@ -165,21 +207,39 @@ const scenarios = {
     check('sel tracing berpindah mengikuti mesin', seen.size >= 3, [...seen].join(' '))
     await eventually('simulator mengirim RPM', async () => (await rpm()) > 600)
     await shot('tracing')
-    const line = await page.evaluate(() => ['Tambah', 'Grafik'].map(n => [...document.querySelectorAll('main button')].find(b => b.ariaLabel === n || b.textContent === n).offsetTop))
-    check('toolbar tabel tetap satu baris saat tracing', line[0] === line[1], line.join(' '))
+    const line = await page.evaluate(() => ['Tambah', 'Haluskan'].map(n => [...document.querySelectorAll('main button')].find(b => b.ariaLabel === n || b.textContent === n).offsetTop))
+    check('toolbar tabel tetap satu baris saat tracing', Math.abs(line[0] - line[1]) < 8, line.join(' '))
     await click('Dashboard', '[role=tablist]')
     await wait(1500)
     await shot('dashboard-live')
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Selesai rekam')).click())
     await eventually('rekaman menjadi log', async () => /rekaman-\d+\.csv/.test(await body()))
+    // Bar bawah paling padat saat gas manual, direkam, lalu diputar ulang.
+    const crowded = async name => {
+      await page.setViewport({ width: 1280, height: 720 })
+      const bar = await page.$eval('footer', f => {
+        const boxes = [...f.querySelectorAll('button, select, input, span')].filter(e => e.offsetWidth && !e.children.length).map(e => e.getBoundingClientRect()).sort((a, b) => a.left - b.left)
+        const overlap = boxes.some((a, i) => boxes.slice(i + 1).some(b => b.left < a.right - 1 && b.top < a.bottom - 1 && b.bottom > a.top + 1))
+        return { height: f.offsetHeight, over: f.scrollWidth - f.clientWidth, overlap }
+      })
+      check(name, bar.height < 55 && bar.over <= 0 && !bar.overlap, JSON.stringify(bar))
+      await page.setViewport({ width: 1440, height: 900 })
+    }
+    await page.select('select[aria-label="Mode simulator"]', 'manual')
+    await page.waitForSelector('input[aria-label="Gas"]')
+    await crowded('bar bawah satu baris saat gas manual')
     await click('Berhenti')
     await click('Putar')
     await wait(400)
     await eventually('playback rekaman', async () => (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
     let asked = ''
     page.once('dialog', d => { asked = d.message(); void d.accept() })
-    await click('Log contoh')
+    await choose('Menu Log', 'Log contoh')
     await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
+    await crowded('bar bawah satu baris saat playback')
+    await page.select('select[aria-label="Sumber data"]', 'stream')
+    await crowded('bar bawah satu baris saat memakai serial')
+    await page.select('select[aria-label="Sumber data"]', 'sim')
     check('rekaman yang belum diekspor meminta konfirmasi', asked.includes('Rekaman belum diekspor'), asked)
     const box = await (await page.$('[data-testid="strips"]')).boundingBox()
     await page.mouse.click(box.x + 152 + (box.width - 152) * 0.7, box.y + 40)
@@ -190,7 +250,7 @@ const scenarios = {
     await click('Editor', '[role=tablist]')
     await eventually('tracing mengikuti log', async () => !!(await page.$('[data-trace="main"]')))
   },
-  async session({ page, click, cell, body, wait }) {
+  async session({ page, click, choose, cell, body, wait }) {
     const saved = p => p.waitForFunction(() => document.querySelector('[data-testid="session-status"]')?.textContent === 'Sesi tersimpan')
     const type = async (p, at, text) => {
       await p.click(`[data-cell="${at}"]`)
@@ -233,7 +293,7 @@ const scenarios = {
     await wait(100)
     await eventually('sesi dua tab tidak tercampur', async () => (await cell(2, 2)) === '4.200', () => cell(2, 2))
 
-    await click('Reset sesi')
+    await choose('Menu File', 'Reset sesi')
     await page.waitForFunction(() => document.querySelector('[data-cell="2,2"]')?.textContent !== '4.200')
     await eventually('reset meminta konfirmasi dan kembali ke sample', async () => asked === 1 && (await body()).includes('Checksum: valid'))
     await wait(50)
@@ -242,11 +302,11 @@ const scenarios = {
     await page.waitForSelector('[data-cell="2,2"]')
     check('sesi lama tidak muncul lagi setelah reset', (await cell(2, 2)) !== '4.200' && !(await body()).includes('(diubah)'))
   },
-  async afr({ page, shot, click, body, wait }) {
+  async afr({ page, shot, click, choose, body, wait }) {
     const at = (r, c) => page.evaluate((y, x) => document.querySelectorAll('[data-testid="afr-grid"] tbody tr')[y].querySelectorAll('td')[x].textContent, r, c)
     await click('Compare', '[role=tablist]')
     await click('Tukar')
-    await click('Log contoh')
+    await choose('Menu Log', 'Log contoh')
     await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
     await click('Koreksi AFR', '[role=tablist]')
     await page.waitForSelector('[data-marked]')
@@ -261,12 +321,12 @@ const scenarios = {
     await eventually('koreksi diterapkan sesuai preview', async () => (await at(7, 5)) === preview && /Koreksi AFR diterapkan ke \d+ sel/.test(await body()), () => at(7, 5))
     const locked = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Terapkan ke')).disabled)
     check('log yang sama tidak bisa diterapkan dua kali', await locked())
-    await click('Undo')
+    await page.click('button[aria-label="Undo"]')
     await wait(50)
     await eventually('undo mengembalikan koreksi', async () => !(await locked()) && !(await body()).includes('(diubah)'))
   },
   async builder(ctx) {
-    const { page, click, cell, body, wait, shot } = ctx
+    const { page, click, choose, cell, body, wait, shot } = ctx
     const out = resolve('.smoke/demo-stock-edit.xdf')
     rmSync(out, { force: true })
     const fill = async (label, value) => {
@@ -323,14 +383,14 @@ const scenarios = {
     await page.waitForFunction(() => !document.querySelector('dialog'))
     await click('Hapus definisi')
     check('hapus definisi', !(await page.$eval('nav', e => e.innerText)).includes('Fuel Uji'))
-    await click('Undo')
+    await page.click('button[aria-label="Undo"]')
     await wait(500)
     await saved()
     await page.reload()
     await page.waitForSelector('[data-cell="0,0"]')
     await eventually('definisi pulih dari undo dan sesi', async () => (await page.$eval('nav', e => e.innerText)).includes('Fuel Uji °2') && (await cell(0, 0)) === first)
     await useFiles(ctx)
-    await click('Ekspor XDF')
+    await choose('Pilihan ekspor', 'Ekspor XDF')
     await until(() => existsSync(out))
     await wait(200)
     await eventually('XDF diekspor', async () => existsSync(out) && !(await body()).includes('(XDF diubah)'))

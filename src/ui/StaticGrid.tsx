@@ -20,17 +20,17 @@ export function StaticGrid({ item, bin, grid, color, signed, decimals = item.dec
   const xs = axisLabels(bin, item.x)
   const ys = axisLabels(bin, item.y)
   return (
-    <table className="num border-separate border-spacing-px text-xs">
+    <table className="num border-separate border-spacing-px text-[11px] min-[1400px]:text-xs">
       <thead>
-        <tr><th />{xs.map((x, c) => <th key={c} className="bg-raised px-1 py-0.5 font-normal text-dim">{x}</th>)}</tr>
+        <tr><th />{xs.map((x, c) => <th key={c} className="rounded-[3px] bg-elevated px-1 py-0.5 font-normal text-dim">{x}</th>)}</tr>
       </thead>
       <tbody>
         {grid.map((row, r) => (
           <tr key={r}>
-            <th className="bg-raised px-2 text-right font-normal text-dim">{ys[r]}</th>
+            <th className="rounded-[3px] bg-elevated px-2 text-right font-normal text-dim">{ys[r]}</th>
             {row.map((v, c) => (
               <td key={c} style={color(v)} title={title?.(r, c)} data-marked={mark?.(r, c) || undefined}
-                className={`min-w-12 px-1 py-0.5 text-right ${mark?.(r, c) ? 'outline-1 -outline-offset-1 outline-accent' : ''}`}>
+                className={`min-w-[42px] rounded-[3px] px-[3px] min-[1400px]:min-w-12 min-[1400px]:px-1 py-0.5 text-right ${mark?.(r, c) ? 'outline-1 -outline-offset-1 outline-accent' : ''}`}>
                 {signed && v > 0 ? '+' : ''}{formatValue(v, decimals)}
               </td>
             ))}

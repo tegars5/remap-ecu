@@ -39,7 +39,7 @@ The demo opens with a fictional ECU, so you can try everything without a bike or
 1. In **Fuel Map**, drag over some cells, keep `%`, type `5`, and press **Terapkan** (Apply).
 2. In the bottom bar choose **Dyno pull** and press **Mulai** (Start). The cells the engine is using light up.
    The simulator runs on the map you are editing, so adding fuel lowers the AFR.
-3. In **Compare**, press **Tukar** (Swap) to work on the stock map, then press **Log contoh** (Sample log).
+3. In **Compare**, press **Tukar** (Swap) to work on the stock map, then choose **Log contoh** (Sample log) in the **Log** menu.
    **Koreksi AFR** (AFR correction) finds the fueling errors planted in it.
 4. **Ekspor BIN** (Export BIN) fixes the checksum and downloads a new file.
 

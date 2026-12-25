@@ -13,12 +13,13 @@ import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
 import { Toolbar } from './Toolbar.tsx'
+import { Icon } from './Icon.tsx'
 import { hasUnsavedEdits, startSession } from './session.ts'
 
 const TABS: [Tab, string][] = [
   ['editor', 'Editor'], ['hex', 'Hex'], ['compare', 'Compare'], ['checksum', 'Checksum'], ['dashboard', 'Dashboard'], ['afr', 'Koreksi AFR'],
 ]
-const TOAST = { info: 'border-good', warn: 'border-warn', error: 'border-bad' }
+const TOAST = { info: 'border-l-good', warn: 'border-l-warn', error: 'border-l-bad' }
 const TOAST_LABEL = { info: 'Info', warn: 'Peringatan', error: 'Error' }
 
 function ToastView() {
@@ -31,9 +32,9 @@ function ToastView() {
   }, [toast, dismiss])
   if (!toast) return null
   return (
-    <div role="status" className={`fixed right-4 bottom-24 z-50 flex max-w-md items-start gap-3 border border-l-4 bg-raised p-3 ${TOAST[toast.kind]}`}>
-      <p><strong>{TOAST_LABEL[toast.kind]}:</strong> {toast.text}</p>
-      <button className="btn" onClick={dismiss}>Tutup</button>
+    <div role="status" className={`fixed right-4 bottom-16 z-40 flex max-w-md items-start gap-3 rounded-lg border border-l-4 border-edge bg-elevated py-2.5 pr-2 pl-3 shadow-xl shadow-black/50 ${TOAST[toast.kind]}`}>
+      <p className="py-1"><strong>{TOAST_LABEL[toast.kind]}:</strong> {toast.text}</p>
+      <button className="btn btn-ghost btn-icon" aria-label="Tutup" onClick={dismiss}><Icon name="close" /></button>
     </div>
   )
 }
@@ -74,10 +75,10 @@ export function App() {
       <div className="flex min-h-0 flex-1">
         <ParamList />
         <main className="flex min-w-0 flex-1 flex-col">
-          <div role="tablist" className="flex border-b border-line bg-panel px-2">
+          <div role="tablist" className="flex h-9 shrink-0 gap-1 border-b border-line bg-panel px-2">
             {TABS.map(([id, label]) => (
               <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-                className={`cursor-pointer border-b-2 px-4 py-2 text-xs ${tab === id ? 'border-accent text-ink' : 'border-transparent text-dim hover:text-ink'}`}>{label}</button>
+                className={`relative my-1 cursor-pointer rounded-md px-3 text-xs font-medium transition-colors after:absolute after:inset-x-3 after:-bottom-1 after:h-0.5 after:rounded-full ${tab === id ? 'text-ink after:bg-accent' : 'text-dim hover:bg-elevated hover:text-ink'}`}>{label}</button>
             ))}
           </div>
           <div className="min-h-0 flex-1">

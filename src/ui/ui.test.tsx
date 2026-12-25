@@ -8,6 +8,8 @@ import { buildBin, buildXdf } from '../sample/buildSample.ts'
 import { useProject } from '../store/project.ts'
 import { ChecksumPanel } from './ChecksumPanel.tsx'
 import { ComparePanel } from './ComparePanel.tsx'
+import { EditorPanel } from './EditorPanel.tsx'
+import { HEX_MAX, HEX_MIN, useLayout } from './layout.ts'
 import { MapGrid } from './MapGrid.tsx'
 import { Toolbar } from './Toolbar.tsx'
 import { useMapActions } from './useMapActions.ts'
@@ -143,3 +145,45 @@ it.each([['Toolbar', Toolbar], ['ComparePanel', ComparePanel], ['ChecksumPanel',
     act(() => s().setRect({ r0: 1, c0: 1, r1: 3, c1: 3 }))
     expect(onRender).not.toHaveBeenCalled()
   })
+it('menu File bisa dipakai dengan keyboard dan mengembalikan fokus', async () => {
+  await render(<Toolbar />)
+  const trigger = host.querySelector<HTMLElement>('[aria-label="Menu File"]')!
+  act(() => trigger.focus())
+  press(trigger, 'ArrowDown')
+  const items = [...host.querySelectorAll('[role=menuitem]')]
+  expect(items.map(i => i.textContent)).toEqual(['Buka BIN', 'Buka XDF', 'Muat sample', 'Reset sesi'])
+  expect(document.activeElement).toBe(items[0])
+  press(items[0], 'ArrowUp')
+  expect(document.activeElement).toBe(items[3])
+  press(items[3], 'ArrowDown')
+  expect(document.activeElement).toBe(items[0])
+  press(items[0], 'Escape')
+  expect(host.querySelector('[role=menu]')).toBeNull()
+  expect(document.activeElement).toBe(trigger)
+  press(trigger, 'ArrowDown')
+  act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+  expect(host.querySelector('[role=menu]')).toBeNull()
+})
+it('format ekspor dipilih dari menu', async () => {
+  await render(<Toolbar />)
+  act(() => host.querySelector<HTMLElement>('[aria-label="Pilihan ekspor"]')!.click())
+  const option = (name: string) => [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(i => i.textContent!.includes(name))!
+  expect(option('.bin').ariaChecked ?? option('.bin').getAttribute('aria-checked')).toBe('true')
+  act(() => option('.s19').click())
+  expect(s().exportFormat).toBe('srec')
+  expect(host.querySelector('[role=menu]')).toBeNull()
+})
+it('panel Hex tertutup secara default dan tingginya dibatasi', async () => {
+  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
+  s().select(s().def!.items.find(i => i.kind === 'scalar')!.id)
+  await render(<EditorPanel />)
+  const dock = () => host.querySelector('[data-testid="hex-dock"]')
+  expect(dock()).toBeNull()
+  act(() => [...host.querySelectorAll('button')].find(b => b.textContent === 'Hex')!.click())
+  expect(dock()).not.toBeNull()
+  act(() => useLayout.getState().setHexHeight(9999))
+  expect(useLayout.getState().hexHeight).toBe(HEX_MAX)
+  act(() => useLayout.getState().setHexHeight(0))
+  expect(useLayout.getState().hexHeight).toBe(HEX_MIN)
+  act(() => useLayout.setState({ hexOpen: false, hexHeight: 200 }))
+})

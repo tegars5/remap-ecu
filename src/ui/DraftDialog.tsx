@@ -54,7 +54,7 @@ function DataFields({ form, name, flag, set }: { form: DataForm; name: string; f
 
 function AxisFields({ form, name, count, linkable, set }: { form: AxisForm; name: string; count: string; linkable: boolean; set: (f: Partial<AxisForm>) => void }) {
   return (
-    <fieldset className="space-y-2 border border-line p-3">
+    <fieldset className="card space-y-2 p-3">
       <legend className="head px-1">{name} ({count || '?'} titik)</legend>
       <div className="flex flex-wrap items-end gap-3">
         <Field label="Sumber">
@@ -144,10 +144,10 @@ function DraftEditor({ id, draft: initial }: { id: string | null; draft: ItemDra
   }
   return (
     <dialog ref={box} aria-label={id === null ? 'Parameter baru' : 'Ubah definisi'} onCancel={e => { e.preventDefault(); leave() }}
-      className="m-auto max-h-[92vh] w-[min(1100px,96vw)] overflow-hidden border border-line bg-panel p-0 text-ink backdrop:bg-black/60">
+      className="m-auto max-h-[92vh] w-[min(1100px,96vw)] overflow-hidden rounded-xl border border-edge bg-panel p-0 text-ink backdrop:bg-black/60">
       <form className="flex max-h-[92vh] flex-col" onSubmit={e => { e.preventDefault(); save() }}>
-        <h2 className="border-b border-line px-4 py-2 text-sm font-semibold">{id === null ? 'Parameter baru' : `Ubah definisi: ${initial.title}`}</h2>
-        <div className="min-h-0 flex-1 space-y-3 overflow-auto p-4">
+        <h2 className="border-b border-line px-5 py-3 text-sm font-semibold">{id === null ? 'Parameter baru' : `Ubah definisi: ${initial.title}`}</h2>
+        <div className="min-h-0 flex-1 space-y-4 overflow-auto p-5">
           <div className="flex flex-wrap items-end gap-3">
             <Field label="Jenis">
               <select className="field" aria-label="Jenis" disabled={id !== null} value={form.kind} onChange={e => set({ kind: e.target.value as ItemDraft['kind'] })}>
@@ -186,15 +186,15 @@ function DraftEditor({ id, draft: initial }: { id: string | null; draft: ItemDra
               <AxisFields form={form.y} name="Axis Y" count={form.rows} linkable={initial.y.kind === 'linked'} set={y => set({ y: { ...form.y, ...y } })} />
             </div>
           )}
-          <section aria-label="Preview" data-testid="draft-preview" className="overflow-auto border border-line bg-bg p-3">
+          <section aria-label="Preview" data-testid="draft-preview" className="overflow-auto rounded-lg border border-line bg-bg p-3">
             <h3 className="head mb-2">Nilai yang terbaca dari BIN</h3>
             {result.error ? <p className="text-warn">{result.error}</p> : !bin ? <p className="text-dim">Buka BIN untuk melihat nilainya.</p> : <Preview item={result.item!} bin={bin} />}
           </section>
         </div>
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2">
+        <div className="flex items-center gap-3 border-t border-line px-5 py-3">
           {failure && <p role="alert" className="text-xs text-bad">Belum bisa disimpan: {failure}</p>}
           <button type="button" className="btn ml-auto" onClick={leave}>Batal</button>
-          <button type="submit" className="btn btn-on">{id === null ? 'Tambahkan ke XDF' : 'Simpan definisi'}</button>
+          <button type="submit" className="btn btn-primary">{id === null ? 'Tambahkan ke XDF' : 'Simpan definisi'}</button>
         </div>
       </form>
     </dialog>

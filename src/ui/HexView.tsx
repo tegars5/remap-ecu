@@ -3,6 +3,7 @@ import { hex, minMax } from '../core/binary.ts'
 import { itemBytes } from '../core/table.ts'
 import { openBuilderAt } from '../store/builder.ts'
 import { useProject, useSelectedItem } from '../store/project.ts'
+import { Empty } from './Status.tsx'
 
 const ROW = 18
 const ascii = (b: number) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')
@@ -54,7 +55,7 @@ export function HexView() {
   useEffect(() => setNibble(''), [cursor])
   useEffect(() => setRange(null), [bin?.length, item?.id])
 
-  if (!bin) return <p className="p-4 text-dim">Buka file BIN untuk melihat isinya.</p>
+  if (!bin) return <Empty>Buka file BIN untuk melihat isinya.</Empty>
 
   const clamp = (offset: number) => Math.min(bin.length - 1, Math.max(0, offset))
   const move = (offset: number) => {
@@ -88,8 +89,8 @@ export function HexView() {
   const last = Math.min(rows, Math.ceil((view.top + view.height) / ROW) + 4)
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-panel">
-      <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-1 text-xs">
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="bar flex-wrap gap-3 text-xs">
         <span className="head">Hex</span>
         <form onSubmit={e => {
           e.preventDefault()
@@ -105,8 +106,10 @@ export function HexView() {
         </span>
         <button className="btn" title="Drag atau Shift+klik untuk memilih rentang byte" onClick={() => openBuilderAt(start, count)}>Buat Parameter dari Pilihan</button>
         {range && <span className="num" data-testid="hex-range">0x{hex(start, 6)}–0x{hex(start + count - 1, 6)} ({count} byte)</span>}
-        <span className="ml-auto text-dim">
-          <span className="text-accent">oranye</span> sel dipilih · <span className="text-[#7eb8f5]">biru</span> item · <span className="text-warn underline">garis bawah</span> beda dari referensi
+        <span className="ml-auto flex items-center gap-3 text-dim">
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-accent" />sel dipilih</span>
+          <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-[3px] bg-[#24508a]" />item</span>
+          <span className="text-warn underline">beda dari referensi</span>
         </span>
       </div>
       <div ref={box} tabIndex={0} role="application" aria-label="Isi BIN, ketik dua digit hex untuk mengubah byte" onKeyDown={onKey}
@@ -121,7 +124,7 @@ export function HexView() {
               <span className="w-20 text-dim">{hex(base, 6)}</span>
               {bytes.map((b, i) => {
                 const o = base + i
-                const bg = range && o >= start && o < start + count ? 'bg-ink text-black' : ofCells.has(o) ? 'bg-accent text-black' : ofItem.has(o) ? 'bg-[#1a3a63]' : ''
+                const bg = range && o >= start && o < start + count ? 'bg-ink text-black' : ofCells.has(o) ? 'bg-accent text-black' : ofItem.has(o) ? 'bg-[#24508a]' : ''
                 const diff = ref && ref[o] !== b ? `underline ${bg.includes('text-black') ? '' : 'text-warn'}` : ''
                 return (
                   <span key={i} data-offset={o}

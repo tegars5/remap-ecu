@@ -74,3 +74,8 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 ## Fase 12: Smoke test stabil di CI (#15)
 - [x] Jumlah skenario bersamaan mengikuti jumlah inti CPU
 - [x] Pemeriksaan menunggu kondisi, bukan jeda tetap
+
+## Fase 13: Perombakan UI/UX (#17)
+- [x] Layout lega di 1280×720 hingga 1440×900: Hex tertutup, tabel dan grafik berdampingan, header dan bar bawah satu baris
+- [x] Token, hierarki tombol, tab, pill status, sidebar, dan kartu scalar; `DESIGN.md` diperbarui
+- [x] Unit test, smoke test tata letak, dan media README

@@ -1,8 +1,22 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { blockFits, hex, rawRange, readRaw } from '../core/binary.ts'
 import { cellConversions, formatValue, readFlag, readGrid, writeFlag } from '../core/table.ts'
 import type { XdfFlag, XdfScalar } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
+import { Dot } from './Status.tsx'
+
+function Metric({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="card min-w-0 px-4 py-3">
+      <dt className="head">{label}</dt>
+      <dd className="num mt-1.5 text-sm break-words">{children}</dd>
+    </div>
+  )
+}
+
+const Page = ({ children }: { children: ReactNode }) => <div className="mx-auto max-w-3xl space-y-3 p-6">{children}</div>
+const Differs = ({ children }: { children: ReactNode }) => <span className="pill text-warn"><Dot tone="warn" />{children}</span>
+const Same = () => <span className="pill text-dim"><Dot tone="good" />sama</span>
 
 export function ScalarEditor({ item }: { item: XdfScalar }) {
   const bin = useProject(s => s.bin)!
@@ -23,22 +37,44 @@ export function ScalarEditor({ item }: { item: XdfScalar }) {
     }
     useProject.getState().writeValues('Set', item, 0, 0, [[v]])
   }
-  const limits = rawRange(item.block.format).map(toPhysical).sort((a, b) => a - b)
+  const [lo, hi] = rawRange(item.block.format).map(toPhysical).sort((a, b) => a - b)
   const refValue = ref ? readGrid(ref, item.block, item.conv)[0][0] : NaN
+  const change = value - refValue
+  const at = (v: number) => `${Math.min(100, Math.max(0, ((v - lo) / (hi - lo)) * 100))}%`
+  const scaled = Number.isFinite(hi - lo) && hi > lo && Number.isFinite(value)
   return (
-    <div className="p-4">
-      <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); save() }}>
-        <input className="field num w-40 text-lg" aria-label={item.title} value={text} disabled={!!item.readOnlyReason}
-          onChange={e => setText(e.target.value)} onBlur={save} />
-        <span className="text-dim">{item.units}</span>
-      </form>
-      <dl className="num mt-4 grid w-fit grid-cols-[auto_auto] gap-x-6 gap-y-1 text-xs">
-        <dt className="text-dim">Referensi</dt><dd>{formatValue(refValue, item.decimals)}</dd>
-        <dt className="text-dim">Raw</dt><dd>{raw} (0x{hex(raw >>> 0)})</dd>
-        <dt className="text-dim">Rentang</dt><dd>{limits.map(l => formatValue(l, item.decimals)).join(' … ')}</dd>
-        <dt className="text-dim">Persamaan</dt><dd>{item.conv.equation}</dd>
+    <Page>
+      <section className="card p-5">
+        <h3 className="head">Nilai saat ini</h3>
+        <form className="mt-2 flex items-baseline gap-3" onSubmit={e => { e.preventDefault(); save() }}>
+          <input className="num w-60 rounded-md border border-line bg-bg px-3 py-1.5 text-3xl font-semibold transition-colors hover:border-edge disabled:opacity-60" aria-label={item.title}
+            value={text} disabled={!!item.readOnlyReason} onChange={e => setText(e.target.value)} onBlur={save} />
+          <span className="text-lg text-dim">{item.units}</span>
+          {!item.readOnlyReason && <span className="ml-auto text-xs text-dim">Enter untuk menyimpan</span>}
+        </form>
+        <div className="mt-6">
+          {scaled && (
+            <div className="relative h-1.5 rounded-full bg-elevated" aria-hidden="true">
+              <div className="absolute inset-y-0 left-0 rounded-full bg-accent" style={{ width: at(value) }} />
+              {Number.isFinite(refValue) && change !== 0 && <div className="absolute -inset-y-1 w-0.5 rounded-full bg-ink" title="Referensi" style={{ left: at(refValue) }} />}
+            </div>
+          )}
+          <p className="num mt-2 flex justify-between text-xs text-dim">
+            <span>Min {formatValue(lo, item.decimals)}</span><span>Maks {formatValue(hi, item.decimals)}</span>
+          </p>
+        </div>
+      </section>
+      <dl className="grid grid-cols-3 gap-3">
+        <Metric label="Referensi">
+          <span className="flex flex-wrap items-center gap-2">
+            {formatValue(refValue, item.decimals)} {Number.isFinite(refValue) && item.units}
+            {Number.isFinite(change) && (change === 0 ? <Same /> : <Differs>{change > 0 ? '+' : ''}{formatValue(change, item.decimals)}</Differs>)}
+          </span>
+        </Metric>
+        <Metric label="Raw">{raw} <span className="text-dim">(0x{hex(raw >>> 0)})</span></Metric>
+        <Metric label="Persamaan">{item.conv.equation}</Metric>
       </dl>
-    </div>
+    </Page>
   )
 }
 
@@ -46,17 +82,23 @@ export function FlagEditor({ item }: { item: XdfFlag }) {
   const bin = useProject(s => s.bin)!
   const ref = useProject(s => s.ref)
   const on = readFlag(bin, item)
-  const canRead = !!ref && blockFits(item.block, ref.length)
+  const refOn = ref && blockFits(item.block, ref.length) ? readFlag(ref, item) : null
   return (
-    <div className="p-4">
-      <label className="flex w-fit cursor-pointer items-center gap-3 text-base">
-        <input type="checkbox" className="size-5 accent-accent" checked={on}
+    <Page>
+      <label className="card flex cursor-pointer items-center gap-4 p-5 hover:border-edge">
+        <input type="checkbox" role="switch" className="peer sr-only" checked={on}
           onChange={e => useProject.getState().commit(`${e.target.checked ? 'Aktifkan' : 'Nonaktifkan'}: ${item.title}`, [writeFlag(bin, item, e.target.checked)])} />
-        {on ? 'Aktif' : 'Nonaktif'}
+        <span aria-hidden="true" className="flex h-6 w-11 rounded-full border border-edge bg-elevated p-0.5 transition-colors peer-checked:border-accent peer-checked:bg-accent peer-checked:*:translate-x-5 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
+          <span className="size-4.5 rounded-full bg-ink transition-transform" />
+        </span>
+        <span className="text-xl font-semibold">{on ? 'Aktif' : 'Nonaktif'}</span>
       </label>
-      <p className="num mt-4 text-xs text-dim">
-        Mask 0x{hex(item.mask, 2)} · Referensi: {canRead ? (readFlag(ref, item) ? 'Aktif' : 'Nonaktif') : '—'}
-      </p>
-    </div>
+      <dl className="grid grid-cols-2 gap-3">
+        <Metric label="Referensi">
+          <span className="flex items-center gap-2">{refOn === null ? '—' : <>{refOn ? 'Aktif' : 'Nonaktif'}{refOn === on ? <Same /> : <Differs>beda</Differs>}</>}</span>
+        </Metric>
+        <Metric label="Bit">Mask 0x{hex(item.mask, 2)}</Metric>
+      </dl>
+    </Page>
   )
 }

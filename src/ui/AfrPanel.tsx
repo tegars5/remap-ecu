@@ -8,6 +8,7 @@ import { useProject } from '../store/project.ts'
 import { useRt } from '../store/rt.ts'
 import { delta, extent, heat } from './colors.ts'
 import { StaticGrid } from './StaticGrid.tsx'
+import { Empty } from './Status.tsx'
 
 const VIEWS = { percent: 'Koreksi %', error: 'Selisih AFR', afr: 'AFR terukur', hits: 'Jumlah sampel', result: 'Fuel map baru' } as const
 type View = keyof typeof VIEWS
@@ -73,7 +74,7 @@ function Analysis({ def, bin, log }: { def: XdfDefinition; bin: Uint8Array; log:
 
   return (
     <div className="flex h-full min-h-0">
-      <div className="w-72 shrink-0 space-y-3 overflow-y-auto border-r border-line p-3">
+      <div className="w-72 shrink-0 space-y-3 overflow-y-auto border-r border-line bg-panel p-4">
         <h2 className="head">Tabel</h2>
         <label className="flex flex-col gap-1 text-xs text-dim">Fuel map
           <select className="field" value={fuel?.id ?? ''} onChange={e => useAfr.setState({ fuelId: e.target.value })}>
@@ -96,24 +97,26 @@ function Analysis({ def, bin, log }: { def: XdfDefinition; bin: Uint8Array; log:
         <h2 className="head pt-2">Batas aman</h2>
         <NumberField label="Koreksi maksimum (±%)" value={options.maxPercent} min={1} max={25} onChange={option('maxPercent')} />
         {analysis && (
-          <div className="num space-y-1 border-t border-line pt-3 text-xs" data-testid="afr-summary">
+          <div className="num card space-y-1 p-3 text-xs" data-testid="afr-summary">
             <p>{analysis.counts.used} dari {log.samples.length} sampel dipakai</p>
             {REASONS.map(([k, label]) => analysis.counts[k] > 0 && <p key={k} className="text-dim">{analysis.counts[k]} diabaikan: {label}</p>)}
             <p>{ready.length} sel siap dikoreksi</p>
             {clamped > 0 && <p className="text-warn">{clamped} sel dipotong ke ±{options.maxPercent}%</p>}
           </div>
         )}
-        <button className="btn btn-on w-full" disabled={!ready.length || done} onClick={() => fuel && analysis && applyAfr(log, fuel, analysis)}>
+        <button className="btn btn-primary w-full" disabled={!ready.length || done} onClick={() => fuel && analysis && applyAfr(log, fuel, analysis)}>
           Terapkan ke {fuel?.title ?? 'fuel map'}
         </button>
         {done && <p className="text-xs text-warn">Koreksi dari log ini sudah diterapkan. Rekam log baru untuk memeriksa hasilnya, atau Undo untuk membatalkan.</p>}
         <p className="text-xs text-dim">Log harus direkam dengan fuel map yang sedang dibuka, dan koreksi closed loop O2 nonaktif. Periksa hasilnya di dyno dengan wideband.</p>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-3 py-2">
+        <div className="bar">
+          <div className="seg" role="group" aria-label="Isi tabel">
           {(Object.keys(VIEWS) as View[]).map(v => (
-            <button key={v} aria-pressed={view === v} className={`btn ${view === v ? 'btn-on' : ''}`} onClick={() => setView(v)}>{VIEWS[v]}</button>
+            <button key={v} aria-pressed={view === v} onClick={() => setView(v)}>{VIEWS[v]}</button>
           ))}
+          </div>
           <span className="num ml-auto text-xs text-dim">{log.name}</span>
         </div>
         <div className="min-h-0 flex-1 overflow-auto p-3" data-testid="afr-grid">
@@ -129,7 +132,7 @@ export function AfrPanel() {
   const def = useProject(s => s.def)
   const bin = useProject(s => s.bin)
   const log = useRt(s => s.log)
-  if (!bin || !def) return <p className="p-4 text-dim">Buka file BIN dan XDF terlebih dahulu.</p>
-  if (!log) return <p className="p-4 text-dim">Belum ada log. Rekam data live, buka CSV, atau putar log contoh lewat bar bawah.</p>
+  if (!bin || !def) return <Empty>Buka file BIN dan XDF terlebih dahulu.</Empty>
+  if (!log) return <Empty>Belum ada log. Rekam data live, atau buka CSV maupun log contoh lewat menu Log di bar bawah.</Empty>
   return <Analysis def={def} bin={bin} log={log} />
 }

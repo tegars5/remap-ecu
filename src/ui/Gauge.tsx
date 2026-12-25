@@ -16,25 +16,25 @@ export function Gauge({ channel: c, value, alert, dangerFrom }: Props) {
   const angle = (v: number) => START + SWEEP * Math.min(1, Math.max(0, (v - c.min) / (c.max - c.min)))
   const now = value === null ? START : angle(value)
   return (
-    <figure className="relative border border-line bg-panel p-2">
+    <figure className="card relative p-3">
       <svg viewBox="0 0 200 165" className="mx-auto block max-h-52 w-full" role="img"
         aria-label={`${c.label} ${value === null ? 'tidak ada data' : `${value.toFixed(c.decimals)} ${c.unit}`}`}>
-        <path d={arc(START, START + SWEEP, 78)} fill="none" stroke="#2c343d" strokeWidth="12" />
-        {dangerFrom !== undefined && <path d={arc(angle(dangerFrom), START + SWEEP, 88)} fill="none" stroke="#ef5b5b" strokeWidth="3" />}
-        {now > START + 0.5 && <path d={arc(START, now, 78)} fill="none" stroke={c.color} strokeWidth="12" />}
+        <path d={arc(START, START + SWEEP, 78)} fill="none" stroke="var(--color-elevated)" strokeWidth="10" strokeLinecap="round" />
+        {dangerFrom !== undefined && <path d={arc(angle(dangerFrom), START + SWEEP, 88)} fill="none" stroke="var(--color-bad)" strokeWidth="3" />}
+        {now > START + 0.5 && <path d={arc(START, now, 78)} fill="none" stroke={c.color} strokeWidth="10" strokeLinecap="round" />}
         {[0, 0.25, 0.5, 0.75, 1].map(t => {
           const v = c.min + (c.max - c.min) * t
           const [x, y] = point(START + SWEEP * t, 58).split(',')
-          return <text key={t} x={x} y={Number(y) + 3} textAnchor="middle" fontSize="10" fill="#9aa5b1">{v >= 1000 ? `${v / 1000}k` : v}</text>
+          return <text key={t} x={x} y={Number(y) + 3} textAnchor="middle" fontSize="10" fill="var(--color-dim)">{v >= 1000 ? `${v / 1000}k` : v}</text>
         })}
-        <text x="100" y="108" textAnchor="middle" fontSize="30" fontWeight="600" fill="#e6e9ec" className="num">
+        <text x="100" y="108" textAnchor="middle" fontSize="30" fontWeight="600" fill="var(--color-ink)" className="num">
           {value === null ? '—' : value.toFixed(c.decimals)}
         </text>
-        <text x="100" y="126" textAnchor="middle" fontSize="11" fill="#9aa5b1">{c.unit}</text>
-        <text x="100" y="156" textAnchor="middle" fontSize="13" fill="#e6e9ec">{c.label}</text>
+        <text x="100" y="126" textAnchor="middle" fontSize="11" fill="var(--color-dim)">{c.unit}</text>
+        <text x="100" y="156" textAnchor="middle" fontSize="13" fill="var(--color-ink)">{c.label}</text>
       </svg>
       {alert && (
-        <span className={`absolute top-2 left-2 border px-1.5 text-xs ${alert.level === 'bad' ? 'border-bad text-bad' : 'border-warn text-warn'}`}>
+        <span className={`pill absolute top-2.5 left-2.5 ${alert.level === 'bad' ? 'border-bad/40 text-bad' : 'border-warn/40 text-warn'}`}>
           ▲ {alert.text}
         </span>
       )}

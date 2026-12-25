@@ -23,7 +23,7 @@ const paint = (rgb: Rgb): CellColor => ({
   backgroundColor: `rgb(${rgb.join(',')})`,
   color: luminance(rgb) > 0.19 ? '#0b0e11' : '#f2f5f7',
 })
-const EMPTY: CellColor = { backgroundColor: 'transparent', color: '#9aa5b1' }
+const EMPTY: CellColor = { backgroundColor: 'transparent', color: '#9ba6b3' }
 
 export function heat(v: number, min: number, max: number): CellColor {
   return Number.isFinite(v) ? paint(ramp(SEQUENTIAL, max > min ? (v - min) / (max - min) : 0.25)) : EMPTY

@@ -33,10 +33,10 @@ function Strip({ channel: c, samples, from, to, cursor, hover }: Props & { chann
       </div>
       <div className="relative min-w-0 flex-1">
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="h-24 w-full" aria-hidden="true">
-          {[0, 0.5, 1].map(t => <line key={t} x1="0" x2={W} y1={4 + (H - 8) * t} y2={4 + (H - 8) * t} stroke="#2c343d" vectorEffect="non-scaling-stroke" />)}
+          {[0, 0.5, 1].map(t => <line key={t} x1="0" x2={W} y1={4 + (H - 8) * t} y2={4 + (H - 8) * t} stroke="var(--color-line)" vectorEffect="non-scaling-stroke" />)}
           <polyline points={points.map(p => `${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join(' ')} fill="none" stroke={c.color} strokeWidth="2" vectorEffect="non-scaling-stroke" />
-          {cursor !== null && <line x1={x(cursor)} x2={x(cursor)} y1="0" y2={H} stroke="#e6e9ec" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
-          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="#9aa5b1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
+          {cursor !== null && <line x1={x(cursor)} x2={x(cursor)} y1="0" y2={H} stroke="var(--color-ink)" strokeWidth="2" vectorEffect="non-scaling-stroke" />}
+          {hover !== null && <line x1={x(hover)} x2={x(hover)} y1="0" y2={H} stroke="var(--color-dim)" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" />}
         </svg>
       </div>
     </div>
@@ -57,7 +57,7 @@ export function StripCharts(props: Props) {
   const hover = hoverAt === null ? null : from + hoverAt * (to - from)
   const relative = cursor === null
   return (
-    <div className="border border-line bg-panel" data-testid="strips">
+    <div className="card overflow-hidden" data-testid="strips">
       <div ref={box} className={onSeek ? 'cursor-pointer' : ''} onMouseMove={e => setHoverAt(timeAt(e.clientX))} onMouseLeave={() => setHoverAt(null)}
         onClick={e => { const t = timeAt(e.clientX); if (t !== null) onSeek?.(from + t * (to - from)) }}>
         {CHANNELS.slice(0, 4).map(c => <Strip key={c.key} {...props} samples={samples} channel={c} hover={hover} />)}
