@@ -1,5 +1,6 @@
 // Uji alur utama di Chrome/Edge headless terhadap hasil `npm run build`, atau server development dengan `--dev`.
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { resolve } from 'node:path'
 import { parseSRecord, toImage, toSRecord } from '../src/core/hexFormats.ts'
 import { GUIDE_KEY, launch, serve } from './browser.mjs'
@@ -10,9 +11,22 @@ const { url } = server
 const browser = await launch()
 const errors = []
 let failed = 0
+const TIMEOUT = 30000
 const check = (name, ok, info = '') => {
   if (!ok) failed++
   console.log(`${ok ? 'OK   ' : 'GAGAL'} ${name} ${ok ? '' : info}`)
+}
+/** Tunggu sampai `test` benar; false bila waktunya habis. Kesalahan (misalnya elemen belum ada) dianggap belum benar. */
+async function until(test) {
+  for (const end = Date.now() + TIMEOUT; Date.now() < end; await new Promise(r => setTimeout(r, 50))) {
+    if (await Promise.resolve().then(test).catch(() => false)) return true
+  }
+  return false
+}
+/** Untuk hasil yang datang belakangan. Hal yang tidak boleh terjadi tetap diperiksa dengan `check`. */
+const eventually = async (name, test, info = () => '') => {
+  const ok = await until(test)
+  check(name, ok, ok ? '' : await Promise.resolve().then(info).catch(e => e.message))
 }
 
 /** Unggah lewat tombol di header dan arahkan unduhan ke `.smoke/`. */
@@ -32,7 +46,7 @@ async function open(name) {
   await page.setViewport({ width: 1440, height: 900 })
   page.on('pageerror', e => errors.push(`${name}: ${e.stack ?? e.message}`))
   page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`) })
-  page.setDefaultTimeout(10000)
+  page.setDefaultTimeout(TIMEOUT)
   if (name !== 'guide') await page.evaluateOnNewDocument(k => localStorage.setItem(k, '1'), GUIDE_KEY)
   await page.goto(url)
   await page.waitForSelector('[data-cell="0,0"]')
@@ -64,14 +78,14 @@ const scenarios = {
     await wait(500)
     check('panduan tidak muncul lagi', !(await isOpen()))
     await click('Panduan', 'header')
-    check('panduan bisa dibuka lagi', await isOpen())
+    await eventually('panduan bisa dibuka lagi', isOpen)
     await page.keyboard.press('Escape')
     await wait(100)
     check('Escape menutup panduan', !(await isOpen()))
   },
   async editor({ page, shot, click, cell, body, wait }) {
-    check('sample dimuat otomatis', (await body()).includes('demo-tuned.bin'))
-    check('checksum sample valid', (await body()).includes('Checksum: valid'))
+    await eventually('sample dimuat otomatis', async () => (await body()).includes('demo-tuned.bin'))
+    await eventually('checksum sample valid', async () => (await body()).includes('Checksum: valid'))
     await page.waitForSelector('[data-testid="surface"] canvas')
     await wait(800)
     await shot('editor')
@@ -80,11 +94,11 @@ const scenarios = {
     await page.click('[data-cell="2,2"]')
     await page.keyboard.type('4.2')
     await page.keyboard.press('Enter')
-    check('ketik nilai mengubah sel', (await cell(2, 2)) === '4.200', await cell(2, 2))
-    check('checksum menjadi tidak cocok', (await body()).includes('perlu koreksi'))
-    check('hex mengikuti sel', (await page.$eval('[data-testid="hex-status"]', e => e.textContent)).startsWith('0x001144'))
+    await eventually('ketik nilai mengubah sel', async () => (await cell(2, 2)) === '4.200', () => cell(2, 2))
+    await eventually('checksum menjadi tidak cocok', async () => (await body()).includes('perlu koreksi'))
+    await eventually('hex mengikuti sel', async () => (await page.$eval('[data-testid="hex-status"]', e => e.textContent)).startsWith('0x001144'))
     await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control')
-    check('undo mengembalikan sel', (await cell(2, 2)) === before)
+    await eventually('undo mengembalikan sel', async () => (await cell(2, 2)) === before)
 
     const from = await (await page.$('[data-cell="4,4"]')).boundingBox()
     const to = await (await page.$('[data-cell="6,8"]')).boundingBox()
@@ -92,7 +106,7 @@ const scenarios = {
     await page.mouse.down()
     await page.mouse.move(to.x + 5, to.y + 5, { steps: 6 })
     await page.mouse.up()
-    check('drag memilih 3×5 sel', (await body()).includes('3×5 sel'))
+    await eventually('drag memilih 3×5 sel', async () => (await body()).includes('3×5 sel'))
     const v = Number(await cell(5, 6))
     await click('Terapkan')
     check('operasi % pada pilihan', Math.abs(Number(await cell(5, 6)) - v * 1.02) < 0.005)
@@ -117,9 +131,9 @@ const scenarios = {
   async panels({ page, shot, click, body, wait }) {
     await click('Rev Limiter', 'nav')
     await page.waitForSelector('input[aria-label="Rev Limiter"]')
-    check('scalar terbaca', (await page.$eval('input[aria-label="Rev Limiter"]', e => e.value)) === '11200')
+    await eventually('scalar terbaca', async () => (await page.$eval('input[aria-label="Rev Limiter"]', e => e.value)) === '11200')
     await click('Shift Light', 'nav')
-    check('flag tampil', (await body()).includes('Mask 0x08'))
+    await eventually('flag tampil', async () => (await body()).includes('Mask 0x08'))
     await click('Coolant Fuel Correction', 'nav')
     await wait(200)
     await shot('curve')
@@ -128,13 +142,13 @@ const scenarios = {
     await click('Fuel Map', 'nav')
     await wait(200)
     await shot('compare')
-    check('compare menampilkan item berbeda', /Item berbeda \(6\)/i.test(await body()))
+    await eventually('compare menampilkan item berbeda', async () => /Item berbeda \(6\)/i.test(await body()))
     await click('Hex', '[role=tablist]')
     await wait(200)
     await shot('hex')
     await click('Checksum', '[role=tablist]')
     await click('Koreksi checksum')
-    check('koreksi checksum', (await body()).includes('Checksum: valid'))
+    await eventually('koreksi checksum', async () => (await body()).includes('Checksum: valid'))
     await shot('checksum')
   },
   async rt({ page, shot, click, body, wait }) {
@@ -149,7 +163,7 @@ const scenarios = {
       await wait(250)
     }
     check('sel tracing berpindah mengikuti mesin', seen.size >= 3, [...seen].join(' '))
-    check('simulator mengirim RPM', (await rpm()) > 600)
+    await eventually('simulator mengirim RPM', async () => (await rpm()) > 600)
     await shot('tracing')
     const line = await page.evaluate(() => ['Tambah', 'Grafik'].map(n => [...document.querySelectorAll('main button')].find(b => b.ariaLabel === n || b.textContent === n).offsetTop))
     check('toolbar tabel tetap satu baris saat tracing', line[0] === line[1], line.join(' '))
@@ -157,11 +171,11 @@ const scenarios = {
     await wait(1500)
     await shot('dashboard-live')
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Selesai rekam')).click())
-    check('rekaman menjadi log', /rekaman-\d+\.csv/.test(await body()))
+    await eventually('rekaman menjadi log', async () => /rekaman-\d+\.csv/.test(await body()))
     await click('Berhenti')
     await click('Putar')
     await wait(400)
-    check('playback rekaman', (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
+    await eventually('playback rekaman', async () => (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
     let asked = ''
     page.once('dialog', d => { asked = d.message(); void d.accept() })
     await click('Log contoh')
@@ -174,7 +188,7 @@ const scenarios = {
     check('klik grafik memindahkan posisi log', Math.abs(pos / 74900 - 0.7) < 0.02, pos)
     await shot('dashboard-log')
     await click('Editor', '[role=tablist]')
-    check('tracing mengikuti log', !!(await page.$('[data-trace="main"]')))
+    await eventually('tracing mengikuti log', async () => !!(await page.$('[data-trace="main"]')))
   },
   async session({ page, click, cell, body, wait }) {
     const saved = p => p.waitForFunction(() => document.querySelector('[data-testid="session-status"]')?.textContent === 'Sesi tersimpan')
@@ -195,10 +209,10 @@ const scenarios = {
     await saved(page)
     await page.reload()
     await page.waitForSelector('[data-cell="2,2"]')
-    check('editan pulih setelah halaman dimuat ulang', (await cell(2, 2)) === '4.200', await cell(2, 2))
+    await eventually('editan pulih setelah halaman dimuat ulang', async () => (await cell(2, 2)) === '4.200', () => cell(2, 2))
     check('sesi tersimpan tidak memicu peringatan keluar', asked === 0)
     await click('Checksum', '[role=tablist]')
-    check('konfigurasi checksum pulih', (await page.$eval('section select', e => e.value)) === 'crc16-ccitt')
+    await eventually('konfigurasi checksum pulih', async () => (await page.$eval('section select', e => e.value)) === 'crc16-ccitt')
     await click('Editor', '[role=tablist]')
 
     // Tab kedua menulis terakhir, lalu tab pertama hanya mengganti pilihan parameter.
@@ -217,11 +231,11 @@ const scenarios = {
     await page.waitForSelector('[data-cell="2,2"]')
     await click('Fuel Map', 'nav')
     await wait(100)
-    check('sesi dua tab tidak tercampur', (await cell(2, 2)) === '4.200', await cell(2, 2))
+    await eventually('sesi dua tab tidak tercampur', async () => (await cell(2, 2)) === '4.200', () => cell(2, 2))
 
     await click('Reset sesi')
     await page.waitForFunction(() => document.querySelector('[data-cell="2,2"]')?.textContent !== '4.200')
-    check('reset meminta konfirmasi dan kembali ke sample', asked === 1 && (await body()).includes('Checksum: valid'))
+    await eventually('reset meminta konfirmasi dan kembali ke sample', async () => asked === 1 && (await body()).includes('Checksum: valid'))
     await wait(50)
     await saved(page)
     await page.reload()
@@ -244,12 +258,12 @@ const scenarios = {
     const preview = await at(7, 5)
     await click('Terapkan ke Fuel Map')
     await wait(100)
-    check('koreksi diterapkan sesuai preview', (await at(7, 5)) === preview && /Koreksi AFR diterapkan ke \d+ sel/.test(await body()), await at(7, 5))
+    await eventually('koreksi diterapkan sesuai preview', async () => (await at(7, 5)) === preview && /Koreksi AFR diterapkan ke \d+ sel/.test(await body()), () => at(7, 5))
     const locked = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Terapkan ke')).disabled)
     check('log yang sama tidak bisa diterapkan dua kali', await locked())
     await click('Undo')
     await wait(50)
-    check('undo mengembalikan koreksi', !(await locked()) && !(await body()).includes('(diubah)'))
+    await eventually('undo mengembalikan koreksi', async () => !(await locked()) && !(await body()).includes('(diubah)'))
   },
   async builder(ctx) {
     const { page, click, cell, body, wait, shot } = ctx
@@ -263,7 +277,7 @@ const scenarios = {
     const saved = () => page.waitForFunction(() => document.querySelector('[data-testid="session-status"]')?.textContent === 'Sesi tersimpan')
     const upload = await useFiles(ctx)
     await upload('Buka BIN', 'public/samples/demo-stock.bin')
-    check('BIN tanpa XDF', !(await page.$('[data-cell]')))
+    await eventually('BIN tanpa XDF', async () => !(await page.$('[data-cell]')))
     await click('Hex', '[role=tablist]')
     // Drag memilih 32 byte, lalu Shift+klik memperluasnya menjadi seluruh fuel map (0x1100–0x12FF).
     await page.type('input[aria-label="Pergi ke alamat hex"]', '1100')
@@ -275,14 +289,14 @@ const scenarios = {
     await page.mouse.move(...await at(0x111f), { steps: 5 })
     await page.mouse.up()
     const range = () => page.$eval('[data-testid="hex-range"]', e => e.textContent)
-    check('drag memilih rentang byte', (await range()).includes('0x001100–0x00111F (32 byte)'), await range())
+    await eventually('drag memilih rentang byte', async () => (await range()).includes('0x001100–0x00111F (32 byte)'), () => range())
     await page.keyboard.down('Shift')
     await page.mouse.click(...await at(0x12ff))
     await page.keyboard.up('Shift')
-    check('Shift+klik memperluas rentang', (await range()).includes('(512 byte)'), await range())
+    await eventually('Shift+klik memperluas rentang', async () => (await range()).includes('(512 byte)'), () => range())
     await click('Buat Parameter dari Pilihan')
     await page.waitForSelector('dialog[open]')
-    check('fokus awal di judul', (await page.evaluate(() => document.activeElement.ariaLabel)) === 'Judul')
+    await eventually('fokus awal di judul', async () => (await page.evaluate(() => document.activeElement.ariaLabel)) === 'Judul')
     const value = l => page.$eval(`dialog [aria-label="${l}"]`, e => e.value)
     check('alamat, ukuran, dan dimensi ditebak', [await value('Alamat data'), await value('Ukuran data'), await value('Baris'), await value('Kolom')].join() === '0x1100,16,16,16')
     await fill('Judul', 'Fuel °Uji')
@@ -302,7 +316,7 @@ const scenarios = {
     await page.waitForFunction(() => !document.querySelector('dialog'))
     await click('Editor', '[role=tablist]')
     await page.waitForSelector('[data-cell="0,0"]')
-    check('parameter pertama membuat XDF baru', (await cell(0, 0)) === first && (await body()).includes('demo-stock.xdf') && (await body()).includes('(XDF diubah)'))
+    await eventually('parameter pertama membuat XDF baru', async () => (await cell(0, 0)) === first && (await body()).includes('demo-stock.xdf') && (await body()).includes('(XDF diubah)'))
     await click('Ubah definisi')
     await fill('Judul', 'Fuel Uji °2')
     await click('Simpan definisi', 'dialog')
@@ -314,14 +328,14 @@ const scenarios = {
     await saved()
     await page.reload()
     await page.waitForSelector('[data-cell="0,0"]')
-    check('definisi pulih dari undo dan sesi', (await page.$eval('nav', e => e.innerText)).includes('Fuel Uji °2') && (await cell(0, 0)) === first)
+    await eventually('definisi pulih dari undo dan sesi', async () => (await page.$eval('nav', e => e.innerText)).includes('Fuel Uji °2') && (await cell(0, 0)) === first)
     await useFiles(ctx)
     await click('Ekspor XDF')
-    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await until(() => existsSync(out))
     await wait(200)
-    check('XDF diekspor', existsSync(out) && !(await body()).includes('(XDF diubah)'))
+    await eventually('XDF diekspor', async () => existsSync(out) && !(await body()).includes('(XDF diubah)'))
     await upload('Buka XDF', out)
-    check('XDF hasil ekspor terbaca kembali', (await page.$eval('nav', e => e.innerText)).includes('Fuel Uji °2') && (await cell(0, 0)) === first && !(await body()).includes('peringatan XDF'))
+    await eventually('XDF hasil ekspor terbaca kembali', async () => (await body()).includes('demo-stock-edit.xdf') && (await page.$eval('nav', e => e.innerText)).includes('Fuel Uji °2') && (await cell(0, 0)) === first && !(await body()).includes('peringatan XDF'))
   },
   async formats(ctx) {
     const { page, click, cell, body, wait, shot } = ctx
@@ -340,23 +354,23 @@ const scenarios = {
     let asked = ''
     page.once('dialog', d => { asked = d.message(); void d.accept(d.defaultValue()) })
     await upload('Buka BIN', '.smoke/motor.s19')
-    check('S-Record dibuka setelah menanyakan alamat awal', asked.includes('0x8100–0x8131') && (await body()).includes('motor.s19'), asked)
+    await eventually('S-Record dibuka setelah menanyakan alamat awal', async () => asked.includes('0x8100–0x8131') && (await body()).includes('motor.s19'), async () => asked)
     await upload('Buka XDF', 'src/core/fixtures/motronic-1252.xdf')
-    check('XDF Windows-1252 terbaca', (await page.$eval('nav', e => e.innerText)).includes('Zündung – Vollast'))
+    await eventually('XDF Windows-1252 terbaca', async () => (await page.$eval('nav', e => e.innerText)).includes('Zündung – Vollast'))
     await click('Zündung – Vollast', 'nav')
     await wait(200)
-    check('persamaan per-sel tampil', [await cell(0, 0), await cell(0, 2), await cell(1, 0), await cell(1, 1)].join() === '10.00,30.00,30.00,80.00', await cell(0, 2))
+    await eventually('persamaan per-sel tampil', async () => [await cell(0, 0), await cell(0, 2), await cell(1, 0), await cell(1, 1)].join() === '10.00,30.00,30.00,80.00', () => cell(0, 2))
     await shot('per-sel')
     await upload('Buka BIN', '.smoke/rusak.s19')
-    check('S-Record rusak ditolak dan project tetap utuh', /Gagal membuka rusak\.s19: baris 2/.test(await body()) && (await cell(0, 0)) === '10.00', await body())
+    await eventually('S-Record rusak ditolak dan project tetap utuh', async () => /Gagal membuka rusak\.s19: baris 2/.test(await body()) && (await cell(0, 0)) === '10.00', () => body())
     await page.click('[data-cell="0,2"]')
     await page.keyboard.type('40')
     await page.keyboard.press('Enter')
     await click('RPM Axis', 'nav')
     await wait(100)
-    check('tabel kumulatif tampil sebagai read-only', (await cell(0, 0)) === '1000' && (await body()).includes('dihitung dari sel lain'))
+    await eventually('tabel kumulatif tampil sebagai read-only', async () => (await cell(0, 0)) === '1000' && (await body()).includes('dihitung dari sel lain'))
     await click('Ekspor BIN')
-    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await until(() => existsSync(out))
     await wait(200)
     const saved = toImage(parseSRecord(readFileSync(out, 'latin1')), 0x8000)
     const diff = [...rom.keys()].filter(i => (saved.bin[i] ?? 0xff) !== rom[i])
@@ -370,17 +384,18 @@ const scenarios = {
     writeFileSync('.smoke/rusak.xdf', '<XDFFORMAT><broken')
     const upload = await useFiles(ctx)
     await upload('Buka BIN', 'public/samples/demo-stock.bin')
-    check('BIN dibuka dari disk', (await body()).includes('demo-stock.bin'))
-    check('XDF sample dilepas dari BIN pengguna', !(await page.$('[data-cell]')) && (await body()).includes('Checksum: belum diatur'))
+    await eventually('BIN dibuka dari disk', async () => (await body()).includes('demo-stock.bin'))
+    await eventually('XDF sample dilepas dari BIN pengguna', async () => !(await page.$('[data-cell]')) && (await body()).includes('Checksum: belum diatur'))
     await upload('Buka XDF', 'public/samples/demo.xdf')
+    await page.waitForSelector('[data-cell="0,0"]')
     await upload('Buka XDF', '.smoke/rusak.xdf')
-    check('XDF rusak ditolak dengan pesan', /Error: Gagal membuka rusak\.xdf/.test(await body()))
+    await eventually('XDF rusak ditolak dengan pesan', async () => /Error: Gagal membuka rusak\.xdf/.test(await body()))
     check('project tetap utuh setelah XDF gagal', !!(await cell(0, 0)))
     await page.click('[data-cell="0,0"]')
     await page.keyboard.type('2')
     await page.keyboard.press('Enter')
     await click('Ekspor BIN')
-    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await until(() => existsSync(out))
     await wait(200)
     const a = readFileSync('public/samples/demo-stock.bin')
     const b = readFileSync(out)
@@ -394,13 +409,19 @@ const scenarios = {
   },
 }
 
-await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
-  // Dialog yang tidak dijawab membuat halaman menunggu selamanya.
-  let timer
-  const late = new Promise((_, no) => { timer = setTimeout(no, 60000, new Error('melewati 60 detik')) })
-  try { await Promise.race([open(name).then(run), late]) } catch (e) { check(`skenario ${name}`, false, e.message) }
-  clearTimeout(timer)
-}))
+// Terlalu banyak halaman sekaligus membuat mesin kecil, seperti runner CI, kehabisan CPU dan uji gagal acak.
+const queue = Object.entries(scenarios)
+const worker = async () => {
+  for (let next; (next = queue.shift());) {
+    const [name, run] = next
+    // Dialog yang tidak dijawab membuat halaman menunggu selamanya.
+    let timer
+    const late = new Promise((_, no) => { timer = setTimeout(no, 90000, new Error('melewati 90 detik')) })
+    try { await Promise.race([open(name).then(run), late]) } catch (e) { check(`skenario ${name}`, false, e.message) }
+    clearTimeout(timer)
+  }
+}
+await Promise.all(Array.from({ length: Math.max(1, Math.floor(availableParallelism() / 2)) }, worker))
 check('tidak ada error di konsol', errors.length === 0, errors.join('\n'))
 await browser.close()
 await server.close()

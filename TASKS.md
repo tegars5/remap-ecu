@@ -70,3 +70,7 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Smoke test di CI dan deploy otomatis ke GitHub Pages
 - [x] README Inggris dan Indonesia dengan GIF dan screenshot
 - [x] Lisensi MIT
+
+## Fase 12: Smoke test stabil di CI (#15)
+- [x] Jumlah skenario bersamaan mengikuti jumlah inti CPU
+- [x] Pemeriksaan menunggu kondisi, bukan jeda tetap
