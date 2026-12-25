@@ -3,12 +3,12 @@
 Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commit.
 
 ## Fase 1: Fondasi & core engine
-- [ ] Scaffold Vite + React + TypeScript + Tailwind + Vitest
-- [ ] Baca/tulis elemen binary (8/16/32 bit, signed, endian, float)
-- [ ] Kompilator persamaan MATH dan inversnya
-- [ ] Parser XDF (tables, constants, flags)
-- [ ] Operasi tabel, interpolasi, checksum modular, compare
-- [ ] Generator sample BIN stock/tuned dan XDF
+- [x] Scaffold Vite + React + TypeScript + Tailwind + Vitest
+- [x] Baca/tulis elemen binary (8/16/32 bit, signed, endian, float)
+- [x] Kompilator persamaan MATH dan inversnya
+- [x] Parser XDF (tables, constants, flags)
+- [x] Operasi tabel, interpolasi, checksum modular, compare
+- [x] Generator sample BIN stock/tuned dan XDF
 
 ## Fase 2: Aplikasi & core editor UI
 - [ ] Store project dengan undo/redo

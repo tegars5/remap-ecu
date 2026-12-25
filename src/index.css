@@ -1,0 +1,30 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-bg: #0d1013;
+  --color-panel: #14181d;
+  --color-raised: #1d232a;
+  --color-line: #2c343d;
+  --color-ink: #e6e9ec;
+  --color-dim: #9aa5b1;
+  --color-accent: #f08c2e;
+  --color-good: #3fb56b;
+  --color-warn: #e0b020;
+  --color-bad: #ef5b5b;
+}
+
+:root { color-scheme: dark; }
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-ink text-[13px] antialiased; }
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1 rounded-[3px] border border-line bg-raised px-2 py-1 text-xs whitespace-nowrap cursor-pointer
+      hover:border-dim disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:border-line;
+  }
+  .btn-on { @apply border-accent text-accent; }
+  .field { @apply rounded-[3px] border border-line bg-bg px-2 py-1 text-xs text-ink; }
+  .num { @apply font-mono tabular-nums; }
+  .head { @apply text-[11px] font-semibold uppercase tracking-wider text-dim; }
+}
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -1px; }
