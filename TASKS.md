@@ -11,11 +11,11 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Generator sample BIN stock/tuned dan XDF
 
 ## Fase 2: Aplikasi & core editor UI
-- [ ] Store project dengan undo/redo
-- [ ] Toolbar, buka/ekspor file, daftar parameter
-- [ ] Editor scalar & flag
-- [ ] Hex viewer tersinkron
-- [ ] Panel Compare dan Checksum
+- [x] Store project dengan undo/redo
+- [x] Toolbar, buka/ekspor file, daftar parameter
+- [x] Editor scalar & flag
+- [x] Hex viewer tersinkron
+- [x] Panel Compare dan Checksum
 
 ## Fase 3: Map editor 2D & 3D
 - [ ] Grid heatmap dengan seleksi multi-sel

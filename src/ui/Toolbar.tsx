@@ -1,0 +1,46 @@
+import { useMemo } from 'react'
+import { verifyChecksum } from '../core/checksum.ts'
+import { isDirty, useProject } from '../store/project.ts'
+import { confirmDiscard, exportBin, openWith, readBytes } from './files.ts'
+import { loadSampleProject } from './sample.ts'
+
+function ChecksumBadge() {
+  const bin = useProject(s => s.bin)
+  const defs = useProject(s => s.checksums)
+  const setTab = useProject(s => s.setTab)
+  const state = useMemo(() => {
+    const known = defs.filter(d => d.algorithm)
+    if (!bin || !known.length) return { text: 'Checksum: belum diatur', cls: 'text-dim' }
+    try {
+      const bad = known.filter(d => !verifyChecksum(bin, d).valid).length
+      return bad ? { text: 'Checksum: perlu koreksi', cls: 'text-warn' } : { text: 'Checksum: valid', cls: 'text-good' }
+    } catch {
+      return { text: 'Checksum: region salah', cls: 'text-bad' }
+    }
+  }, [bin, defs])
+  return <button className={`btn ${state.cls}`} onClick={() => setTab('checksum')}>{state.text}</button>
+}
+
+export function Toolbar() {
+  const s = useProject()
+  const dirty = isDirty(s)
+  return (
+    <header className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-3 py-2">
+      <h1 className="mr-2 text-sm font-bold tracking-wide">REMAP<span className="text-accent">ECU</span></h1>
+      <button className="btn" onClick={() => confirmDiscard() && openWith('.bin,.ori,.mod,.rom', async f => s.loadBin(await readBytes(f), f.name))}>Buka BIN</button>
+      <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(await f.text(), f.name))}>Buka XDF</button>
+      <button className="btn" onClick={() => confirmDiscard() && loadSampleProject()}>Muat sample</button>
+      <button className="btn" disabled={!s.bin} onClick={exportBin}>Ekspor BIN</button>
+      <span className="mx-1 h-5 border-l border-line" />
+      <button className="btn" disabled={!s.undoStack.length} title={s.undoStack.at(-1)?.label} onClick={s.undo}>Undo</button>
+      <button className="btn" disabled={!s.redoStack.length} title={s.redoStack.at(-1)?.label} onClick={s.redo}>Redo</button>
+      <div className="ml-auto flex items-center gap-3">
+        <span className="num text-xs text-dim">
+          {s.binName || 'Belum ada BIN'}{dirty && <span className="text-accent"> (diubah)</span>}
+          {s.xdfName && ` · ${s.xdfName}`}
+        </span>
+        <ChecksumBadge />
+      </div>
+    </header>
+  )
+}
