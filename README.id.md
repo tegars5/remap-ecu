@@ -39,7 +39,7 @@ Buka alamat yang tampil di terminal (biasanya http://localhost:5173). Sample pro
    Pada sample project, simulator memakai map yang sedang diedit, jadi menambah bahan bakar akan menurunkan AFR.
    Untuk BIN lain, simulator memakai kalibrasi bawaan.
 3. Buka **Dashboard** untuk gauge dan grafik live. Tekan **Rekam**, lalu **Selesai rekam** dan **Putar**.
-4. Tekan **Log contoh** untuk log motor stock; klik grafik untuk melompat ke waktu tertentu.
+4. Di menu **Log** pilih **Log contoh** untuk log motor stock; klik grafik untuk melompat ke waktu tertentu.
 5. Buka **Compare** untuk melihat perbedaan tuned dan stock.
 6. **Ekspor BIN** mengoreksi checksum lalu mengunduh file baru. File asli tidak ditimpa.
 
@@ -49,15 +49,15 @@ Saat Anda membuka BIN sendiri, XDF dan checksum sample dilepas; buka XDF yang co
 
 BIN yang sedang diedit, BIN referensi, XDF, dan pengaturan checksum disimpan otomatis di browser ini (IndexedDB) dan
 pulih saat halaman dibuka lagi. Riwayat undo dan rekaman log tidak ikut disimpan. Jika aplikasi dibuka di dua tab, tab yang
-terakhir menyimpan yang dipulihkan. **Reset sesi** menghapusnya dan memulai ulang dari sample; pakai ini di komputer bersama.
+terakhir menyimpan yang dipulihkan. **Reset sesi** di menu **File** menghapusnya dan memulai ulang dari sample; pakai ini di komputer bersama.
 Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
 
 ## Format file
 
-- **Buka BIN** dan **Buka referensi** menerima BIN, Intel HEX (`.hex`), dan Motorola S-Record (`.s19`, `.s28`, `.s37`, `.srec`, `.mot`).
+- **Buka BIN** (menu **File**) dan **Buka referensi** (tab **Compare**) menerima BIN, Intel HEX (`.hex`), dan Motorola S-Record (`.s19`, `.s28`, `.s37`, `.srec`, `.mot`).
   Format dikenali dari isinya. File dengan checksum record yang salah atau yang terpotong ditolak.
 - Jika data HEX tidak mulai dari alamat 0, aplikasi menanyakan alamat yang menjadi offset 0. Isi sesuai BIN yang dipakai XDF Anda.
-- Pilih format di samping **Ekspor BIN**. Alamat, celah, dan alamat mulai program dari file asal dipertahankan; celah tampil sebagai `FF`.
+- Pilih format lewat panah di samping **Ekspor BIN**. Alamat, celah, dan alamat mulai program dari file asal dipertahankan; celah tampil sebagai `FF`.
 - XDF dibaca sebagai UTF-8, UTF-16, atau Windows-1252 (file lama).
 
 ## Pintasan di tabel
@@ -72,7 +72,7 @@ Sesi bukan cadangan: browser dapat menghapusnya, jadi tetap ekspor BIN.
 | Ctrl+A, Ctrl+C, Ctrl+V | Pilih semua, salin, tempel (kompatibel spreadsheet) |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 
-Di hex viewer, klik byte lalu ketik dua digit hex. Drag, Shift+klik, atau Shift+panah memilih rentang byte.
+Tombol **Hex** di editor membuka panel byte di bawah tabel; geser tepi atasnya untuk mengatur tinggi. Di hex viewer, klik byte lalu ketik dua digit hex. Drag, Shift+klik, atau Shift+panah memilih rentang byte.
 
 Tombol **Haluskan** meredam lonjakan pada sel terpilih dengan mengikuti jarak axis. Sel di ujung tabel dipertahankan
 ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
@@ -80,12 +80,12 @@ ke arah yang tidak punya dua tetangga. Tekan lagi untuk hasil lebih halus.
 ## Membuat dan mengedit definisi XDF
 
 1. Buka BIN, lalu pilih rentang byte sebuah tabel di tab **Hex** dan tekan **Buat Parameter dari Pilihan**. Bisa juga lewat
-   **Tambah** di daftar parameter.
+   tombol **+** di daftar parameter.
 2. Periksa tebakan alamat, ukuran, dan dimensinya lewat preview. Data yang benar biasanya tampak halus; angka yang melompat-lompat
    berarti alamat, urutan byte, atau jumlah kolomnya salah.
 3. Isi judul, persamaan (`X` = nilai raw), satuan, dan axis. Beri satuan seperti `RPM` dan `TPS %` agar tracing mengenali axis.
 4. Simpan. **Ubah definisi** dan **Hapus definisi** ada di atas editor, dan semuanya bisa di-undo.
-5. **Ekspor XDF** mengunduh hasilnya. Alamat di form adalah offset di file BIN; base offset XDF dihitung otomatis.
+5. **Ekspor XDF** (panah di samping **Ekspor BIN**) mengunduh hasilnya. Alamat di form adalah offset di file BIN; base offset XDF dihitung otomatis.
 
 Mengedit XDF yang sudah ada hanya mengubah bagian yang Anda ganti. Persamaan per-sel dan axis tertaut dipertahankan kecuali Anda
 menggantinya. Jika checksum diatur lewat tab **Checksum**, pengaturannya ikut disimpan sebagai elemen khusus aplikasi ini.

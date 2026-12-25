@@ -4,6 +4,8 @@ import { hex } from '../core/binary.ts'
 import { CHECKSUMS, verifyChecksum } from '../core/checksum.ts'
 import type { ChecksumDef } from '../core/types.ts'
 import { useProject } from '../store/project.ts'
+import { Icon } from './Icon.tsx'
+import { Dot, Empty } from './Status.tsx'
 
 function HexField({ label, value, onChange }: { label: string; value: number; onChange: (n: number) => void }) {
   const [text, setText] = useState<string | null>(null)
@@ -29,10 +31,10 @@ function Entry({ def, bin, refBin, update, remove }: {
   const refResult = refBin ? check(refBin) : null
   const suspicious = refResult && typeof refResult !== 'string' && !refResult.valid
   return (
-    <section className="border border-line bg-panel p-3">
+    <section className="card p-4">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-semibold">{def.title}</h2>
-        <button className="btn" onClick={remove}>Hapus</button>
+        <button className="btn btn-danger" onClick={remove}><Icon name="trash" />Hapus</button>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-xs text-dim">Algoritma
@@ -48,10 +50,10 @@ function Entry({ def, bin, refBin, update, remove }: {
           <input type="checkbox" className="accent-accent" checked={def.lsbFirst} onChange={e => update({ ...def, lsbFirst: e.target.checked })} /> Little-endian
         </label>
       </div>
-      <p className="num mt-3" data-testid="checksum-result">
+      <p className="num mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3" data-testid="checksum-result">
         {typeof r === 'string' ? <span className="text-warn">{r}</span> : (
-          <>Tersimpan 0x{hex(r.stored, r.bits / 4)} · Dihitung 0x{hex(r.computed, r.bits / 4)} ·{' '}
-            <span className={r.valid ? 'text-good' : 'text-warn'}>{r.valid ? 'Valid' : 'Tidak cocok'}</span></>
+          <>Tersimpan 0x{hex(r.stored, r.bits / 4)} · Dihitung 0x{hex(r.computed, r.bits / 4)}
+            <span className="pill"><Dot tone={r.valid ? 'good' : 'warn'} />{r.valid ? 'Valid' : 'Tidak cocok'}</span></>
         )}
       </p>
       {suspicious && <p className="mt-1 text-xs text-warn">BIN referensi juga tidak cocok. Kemungkinan algoritma atau region salah; periksa sebelum mengoreksi.</p>}
@@ -65,11 +67,11 @@ export function ChecksumPanel() {
     fixChecksums: p.fixChecksums, setChecksums: p.setChecksums, setAutoChecksum: p.setAutoChecksum, notify: p.notify,
   })))
   const { bin, checksums } = s
-  if (!bin) return <p className="p-4 text-dim">Buka file BIN terlebih dahulu.</p>
+  if (!bin) return <Empty>Buka file BIN terlebih dahulu.</Empty>
   return (
     <div className="h-full space-y-3 overflow-auto p-4">
       <div className="flex flex-wrap items-center gap-3">
-        <button className="btn" disabled={!checksums.some(c => c.algorithm)}
+        <button className="btn btn-primary" disabled={!checksums.some(c => c.algorithm)}
           onClick={() => s.fixChecksums() && s.notify('info', 'Checksum sudah valid')}>Koreksi checksum</button>
         <button className="btn" onClick={() => s.setChecksums([...checksums, {
           title: `Checksum ${checksums.length + 1}`, algorithm: null, start: 0, end: bin.length - 1, store: Math.max(0, bin.length - 2), lsbFirst: false,

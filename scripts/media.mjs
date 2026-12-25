@@ -38,12 +38,8 @@ const frame = async delay => {
 
 // Gambar pratinjau tautan, 1200×630.
 await page.setViewport({ width: 1600, height: 840, deviceScaleFactor: 0.75 })
-/** Tombol Hex di editor, bukan tab dengan nama yang sama. */
-const toggleHex = () => page.$$eval('main button[aria-pressed]', all => all.find(b => b.textContent === 'Hex').click())
-await toggleHex()
 await wait(1200)
 await page.screenshot({ path: 'public/preview.png' })
-await toggleHex()
 await page.setViewport({ width: W, height: H })
 await wait(1200)
 
@@ -60,7 +56,7 @@ await wait(300)
 await frame(700)
 for (let i = 0; i < 4; i++) { await click('Terapkan'); await wait(250); await frame(350) }
 await frame(700)
-await click('Undo'); await click('Undo'); await click('Undo'); await click('Undo'); await click('Undo')
+for (let i = 0; i < 5; i++) await page.click('button[aria-label="Undo"]')
 
 // 2. Simulator dan tracing.
 await page.select('select[aria-label="Mode simulator"]', 'pull')
@@ -79,6 +75,7 @@ await click('Berhenti')
 // 3. Koreksi AFR dari log contoh; map stock memuat kesalahan yang disengaja.
 await click('Compare', '[role=tablist]')
 await click('Tukar')
+await page.click('button[aria-label="Menu Log"]')
 await click('Log contoh')
 await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
 await click('Koreksi AFR', '[role=tablist]')

@@ -2,6 +2,15 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Perombakan UI/UX (#17)
+- Tabel map dan grafik 3D tampil berdampingan dan langsung terlihat penuh di layar 1280×720 hingga 1440×900. Tinggi baris dan jarak kamera mengikuti ukuran panel.
+- Panel Hex di Editor tertutup secara default. Tingginya bisa diatur dengan mouse atau keyboard, paling besar setengah area editor.
+- Header satu baris: menu **File** (buka BIN/XDF, sample, reset sesi), ikon Undo/Redo, dan tombol **Ekspor BIN** dengan menu untuk Ekspor XDF dan format file.
+- Bar real-time dan log menjadi satu baris; Log contoh, Buka CSV, dan Ekspor CSV pindah ke menu **Log**.
+- Tampilan baru: permukaan berlapis, sudut membulat, hierarki tombol primary/secondary/ghost/danger, dan status berupa pill dengan titik warna.
+- Scalar dan flag tampil sebagai kartu metrik: nilai besar, posisi dalam rentang, selisih dari referensi, raw, dan persamaan.
+- Smoke test memeriksa bahwa tata letak tetap muat di 1280×720 dan 1440×900.
+
 ## 2026-12-26: Smoke test stabil di CI (#15)
 - Smoke test tidak lagi gagal acak di mesin kecil, yang sebelumnya membuat deploy live demo terlewati. Jumlah skenario yang berjalan bersamaan mengikuti jumlah inti CPU, dan pemeriksaan menunggu hasilnya muncul alih-alih memakai jeda tetap.
 

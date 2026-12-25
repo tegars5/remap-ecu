@@ -9,7 +9,15 @@ type Plotly = typeof import('plotly.js-gl3d-dist-min').default
 interface Props { item: XdfTable; grid: number[][]; xs: number[]; ys: number[]; rect: Rect; live: Point3 | null }
 
 const COLORS = SEQUENTIAL.map((c, i) => [i / (SEQUENTIAL.length - 1), `rgb(${c.join(',')})`])
-const title = (label: string, units: string) => ({ text: units && units !== label ? `${label} (${units})` : label })
+const title = (label: string, units: string) => ({ text: label && units && units !== label ? `${label} (${units})` : label || units, font: { size: 11 } })
+
+interface Camera { eye: Point3; center: Point3; up?: Point3 }
+interface Drawn { layout?: { scene?: { camera?: Camera } } }
+
+/** Panel sempit memotong sisi kiri dan kanan, jadi kamera mundur sesuai perbandingan lebar dan tinggi. */
+const distance = (el: HTMLElement) => Math.min(2, Math.max(1, 1.15 / (el.clientWidth / el.clientHeight || 1.15)))
+const zoom = ({ eye, ...rest }: Camera, k: number): Camera => ({ ...rest, eye: { x: eye.x * k, y: eye.y * k, z: eye.z * k } })
+const CAMERA: Camera = { eye: { x: -1.9, y: -1.9, z: 1.15 }, center: { x: 0, y: 0, z: -0.12 } }
 
 /** Plotly menghitung ulang surface pada setiap `restyle` (sekitar 40 ms untuk 16×16), jadi pembaruan perlu diberi jeda. */
 const OVERLAY_GAP_MS = 120
@@ -27,6 +35,8 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   const painted = useRef<{ rect: Rect; live: Point3 | null }>({ rect, live: null })
   /** Plot sudah digambar dan belum di-purge. */
   const drawn = useRef(false)
+  /** Item dan jarak kamera dari gambar terakhir, agar sudut pandang pengguna tidak hilang. */
+  const view = useRef<{ id: string; k: number } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const frame = useRef(0)
   const lastPaint = useRef(-OVERLAY_GAP_MS)
@@ -64,7 +74,15 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   useEffect(() => {
     const el = box.current
     if (!plotly || !el) return
-    const ro = new ResizeObserver(() => { if (el.clientWidth && drawn.current) plotly.Plots.resize(el) })
+    const ro = new ResizeObserver(() => {
+      if (!el.clientWidth || !drawn.current) return
+      plotly.Plots.resize(el)
+      const camera = (el as Drawn).layout?.scene?.camera
+      const k = distance(el)
+      if (!camera || !view.current || Math.abs(k - view.current.k) < 0.02) return
+      void plotly.relayout(el, { 'scene.camera': zoom(camera, k / view.current.k) })
+      view.current.k = k
+    })
     ro.observe(el)
     return () => {
       ro.disconnect()
@@ -83,12 +101,14 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
     // Dibaca dari ref: perubahan pilihan dan titik live ditangani updateOverlay tanpa menggambar ulang surface.
     const now = latest.current
     painted.current = { rect: now.rect, live: now.live }
-    const axis = { color: '#9aa5b1', gridcolor: '#2c343d', zerolinecolor: '#2c343d', showspikes: false }
+    const kept = view.current?.id === item.id ? (el as Drawn).layout?.scene?.camera : undefined
+    if (!kept) view.current = { id: item.id, k: distance(el) }
+    const axis = { color: '#9ba6b3', gridcolor: '#2c333d', zerolinecolor: '#2c333d', showspikes: false }
     const hover = `${item.x.label}: %{x}<br>${item.y.label}: %{y}<br>${item.units || 'Nilai'}: %{z:.${item.decimals}f}<extra></extra>`
     plotly.react(el, [
       {
         type: 'surface', x: px, y: py, z: grid, colorscale: COLORS, showscale: false, hovertemplate: hover,
-        contours: { x: { show: true, color: '#0d1013', width: 1, highlight: false }, y: { show: true, color: '#0d1013', width: 1, highlight: false }, z: { highlight: false } },
+        contours: { x: { show: true, color: '#0a0c0f', width: 1, highlight: false }, y: { show: true, color: '#0a0c0f', width: 1, highlight: false }, z: { highlight: false } },
         lighting: { ambient: 0.85, diffuse: 0.3, specular: 0.05 },
       },
       {
@@ -97,14 +117,14 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
       },
       { type: 'scatter3d', mode: 'markers', ...livePoints(now.live), marker: { size: 7, color: '#f08c2e' }, hoverinfo: 'skip', name: 'Live' },
     ], {
-      uirevision: item.id, paper_bgcolor: '#14181d', margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: false,
-      font: { color: '#9aa5b1', size: 11 },
+      uirevision: item.id, paper_bgcolor: '#171b21', margin: { l: 0, r: 0, t: 0, b: 0 }, showlegend: false,
+      font: { color: '#9ba6b3', size: 11 },
       scene: {
         xaxis: { ...axis, title: title(item.x.label, item.x.units) },
         yaxis: { ...axis, title: title(item.y.label, item.y.units) },
-        zaxis: { ...axis, title: { text: item.units || 'Nilai' } },
+        zaxis: { ...axis, title: title('', item.units || 'Nilai') },
         aspectmode: 'manual', aspectratio: { x: 1.1, y: 1.1, z: 0.7 },
-        camera: { eye: { x: -1.9, y: -1.9, z: 1.15 }, center: { x: 0, y: 0, z: -0.12 } },
+        camera: kept ?? zoom(CAMERA, distance(el)),
       },
     }, { displaylogo: false, displayModeBar: false }).then(() => { if (el.isConnected) { drawn.current = true; updateOverlay() } }, () => setError('Grafik 3D membutuhkan WebGL.'))
   }, [plotly, item, grid, px, py])
@@ -112,7 +132,7 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
   useEffect(updateOverlay, [plotly, rect, live])
 
   return (
-    <div className="relative h-full min-h-0 w-full bg-panel" data-testid="surface">
+    <div className="relative h-full min-h-0 w-full" data-testid="surface">
       <div ref={box} className="absolute inset-0" />
       {(error || !plotly) && <p className="absolute inset-0 grid place-items-center text-dim">{error || 'Memuat grafik 3D…'}</p>}
     </div>

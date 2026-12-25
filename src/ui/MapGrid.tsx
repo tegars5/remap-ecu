@@ -23,7 +23,7 @@ function CellInput({ text, change, finish }: { text: string; change: (t: string)
         if (e.key === 'Enter') finish(true)
         if (e.key === 'Escape') finish(false)
       }}
-      className="absolute inset-0 w-full bg-bg px-1 text-right text-ink" />
+      className="absolute inset-0 w-full rounded-[3px] bg-bg px-[3px] text-right text-ink" />
   )
 }
 
@@ -53,14 +53,14 @@ export function MapGrid({ item, bin, grid, trace, actions }: Props) {
 
   return (
     <div ref={box} tabIndex={0} onKeyDown={onKey} {...clipboard} data-testid="map-grid"
-      className="w-fit select-none" aria-label={`Tabel ${item.title}`} role="application">
-      <table className="num border-separate border-spacing-px text-xs">
+      className="w-full min-w-fit select-none rounded-sm" style={{ maxWidth: 64 + cols * 80 }} aria-label={`Tabel ${item.title}`} role="application">
+      <table className="num w-full border-separate border-spacing-px text-[length:var(--cell-font,11px)]">
         <thead>
           <tr>
-            <th className="px-1 text-left text-[10px] font-normal text-dim">{[item.y.units, item.x.units].filter(Boolean).join(" \\ ")}</th>
+            <th className="px-1 text-left text-[9px] leading-none font-normal text-dim">{[item.y.units, item.x.units].filter(Boolean).join(" \\ ")}</th>
             {xs.map((x, c) => (
               <th key={c} onMouseDown={e => { e.preventDefault(); box.current?.focus(); pickColumn(c) }}
-                className={`cursor-pointer px-1 py-0.5 text-right font-normal ${c >= rect.c0 && c <= rect.c1 ? 'bg-line text-ink' : 'bg-raised text-dim'}`}>{x}</th>
+                className={`cursor-pointer rounded-[3px] px-[3px] py-0.5 text-right font-normal ${c >= rect.c0 && c <= rect.c1 ? 'bg-edge text-ink' : 'bg-elevated text-dim'}`}>{x}</th>
             ))}
           </tr>
         </thead>
@@ -68,7 +68,7 @@ export function MapGrid({ item, bin, grid, trace, actions }: Props) {
           {grid.map((row, r) => (
             <tr key={r}>
               <th onMouseDown={e => { e.preventDefault(); box.current?.focus(); pickRow(r) }}
-                className={`cursor-pointer px-2 text-right font-normal ${r >= rect.r0 && r <= rect.r1 ? 'bg-line text-ink' : 'bg-raised text-dim'}`}>{ys[r]}</th>
+                className={`w-11 cursor-pointer rounded-[3px] px-1.5 text-right font-normal ${r >= rect.r0 && r <= rect.r1 ? 'bg-edge text-ink' : 'bg-elevated text-dim'}`}>{ys[r]}</th>
               {row.map((v, c) => {
                 const key = `${r},${c}`
                 const inRect = r >= rect.r0 && r <= rect.r1 && c >= rect.c0 && c <= rect.c1
@@ -82,9 +82,9 @@ export function MapGrid({ item, bin, grid, trace, actions }: Props) {
                     onMouseDown={e => { if (editing) return; e.preventDefault(); finish(true); box.current?.focus(); pick(r, c, e.shiftKey) }}
                     onMouseEnter={e => { if (e.buttons === 1 && !draft) pick(r, c, true) }}
                     onDoubleClick={() => { if (editable && !editing) start(formatValue(v, item.decimals), { r, c }, rect) }}
-                    style={heat(v, min, max)}
-                    className={`relative h-[22px] min-w-[42px] cursor-cell px-1 text-right -outline-offset-1 ${outline}`}>
-                    {trace?.trail.has(key) && <span className="absolute top-0.5 left-0.5 size-1.5 bg-accent" />}
+                    style={{ ...heat(v, min, max), height: `clamp(22px, calc((100cqh - ${rows + 30}px) / ${rows}), 40px)` }}
+                    className={`relative min-w-9 cursor-cell rounded-[3px] px-[3px] text-right -outline-offset-1 ${outline}`}>
+                    {trace?.trail.has(key) && <span className="absolute top-0.5 left-0.5 size-1.5 rounded-full bg-accent" />}
                     {editing ? <CellInput text={draft.text} change={change} finish={finish} /> : formatValue(v, item.decimals)}
                   </td>
                 )
