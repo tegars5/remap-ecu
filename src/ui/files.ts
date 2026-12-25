@@ -1,3 +1,5 @@
+import { hex } from '../core/binary.ts'
+import { FORMATS, parseAddressed, suggestBase, toImage, toIntelHex, toSRecord, type FileFormat, type Layout } from '../core/hexFormats.ts'
 import type { ChecksumDef } from '../core/types.ts'
 import { isDirty, useProject, type Toast } from '../store/project.ts'
 import { hasUnsavedLog, useRt } from '../store/rt.ts'
@@ -38,6 +40,27 @@ export async function openWith(accept: string, use: (f: File) => Promise<void>) 
 
 export const readBytes = async (f: File) => new Uint8Array(await f.arrayBuffer())
 
+export const IMAGE_FILES = '.bin,.ori,.mod,.rom,.hex,.ihex,.ihx,.s19,.s28,.s37,.srec,.mot'
+
+/**
+ * Baca BIN, Intel HEX, atau S-Record. Bila datanya tidak mulai dari alamat 0, pengguna menentukan alamat byte pertama,
+ * karena offset di XDF dihitung dari sana. null = dibatalkan.
+ */
+export async function readImage(f: File, ask: (text: string, suggestion: string) => string | null = (t, s) => window.prompt(t, s)): Promise<{ bin: Uint8Array; layout: Layout | null } | null> {
+  const bytes = await readBytes(f)
+  const parsed = parseAddressed(bytes, f.name)
+  if (!parsed) return { bin: bytes, layout: null }
+  const first = parsed.segments[0].address
+  const last = parsed.segments.at(-1)!
+  let base = 0
+  if (first > 0) {
+    const answer = ask(`Data di ${f.name} berada di alamat 0x${hex(first)}–0x${hex(last.address + last.bytes.length - 1)}. Alamat mana yang menjadi offset 0 di BIN?`, `0x${hex(suggestBase(parsed))}`)
+    if (answer === null) return null
+    base = /^(0x)?[0-9a-f]+$/i.test(answer.trim()) ? parseInt(answer, 16) : NaN
+  }
+  return toImage(parsed, base)
+}
+
 export const confirmDiscard = () =>
   !isDirty(useProject.getState()) || window.confirm('Perubahan pada BIN belum diekspor. Lanjutkan dan buang perubahan?')
 
@@ -53,13 +76,26 @@ export function exportNotice(name: string, checksums: ChecksumDef[], auto: boole
   return { kind: 'info', text: `${name} diekspor, checksum sudah dikoreksi` }
 }
 
+export function encodeImage(bin: Uint8Array, format: FileFormat, layout: Layout | null): BlobPart {
+  if (format === 'hex') return toIntelHex(bin, layout)
+  if (format === 'srec') return toSRecord(bin, layout)
+  return bin as Uint8Array<ArrayBuffer>
+}
+
+export const exportName = (name: string, format: FileFormat) =>
+  `${name.replace(/\.(bin|hex|ihex|ihx|s19|s28|s37|srec|mot)$/i, '').replace(/-edit$/, '')}-edit.${FORMATS[format].ext}`
+
 export function exportBin() {
   const s = useProject.getState()
   if (!s.bin) return
   if (s.autoChecksum && !s.fixChecksums()) return
-  const { bin, binName, markSaved, notify, checksums } = useProject.getState()
-  const name = `${binName.replace(/\.bin$/i, '').replace(/-edit$/, '')}-edit.bin`
-  download(name, bin as Uint8Array<ArrayBuffer>)
+  const { bin, binName, binLayout, exportFormat, markSaved, notify, checksums } = useProject.getState()
+  const name = exportName(binName, exportFormat)
+  try {
+    download(name, encodeImage(bin!, exportFormat, binLayout))
+  } catch (e) {
+    return notify('error', `Gagal mengekspor ${name}: ${(e as Error).message}`)
+  }
   markSaved()
   const { kind, text } = exportNotice(name, checksums, s.autoChecksum)
   notify(kind, text)

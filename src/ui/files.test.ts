@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest'
 import type { ChecksumDef } from '../core/types.ts'
+import { toIntelHex, toSRecord } from '../core/hexFormats.ts'
+import { useProject } from '../store/project.ts'
 import { useRt } from '../store/rt.ts'
-import { confirmDiscardLog, exportNotice } from './files.ts'
+import { confirmDiscardLog, encodeImage, exportName, exportNotice, readImage } from './files.ts'
 
 afterEach(() => vi.restoreAllMocks())
 const sum = (algorithm: string | null): ChecksumDef => ({ title: '', algorithm, start: 0, end: 1, store: 2, lsbFirst: false })
@@ -26,4 +28,34 @@ it('meminta konfirmasi hanya bila ada rekaman yang belum diekspor', () => {
   useRt.setState({ logUnsaved: false, recording: true })
   expect(confirmDiscardLog()).toBe(false)
   useRt.setState({ recording: false })
+})
+
+const upload = (data: BlobPart, name: string) => Object.assign(new Blob([data]), { name, arrayBuffer: async () => new TextEncoder().encode(String(data)).buffer }) as unknown as File
+const rom = Uint8Array.from({ length: 64 }, (_, i) => i)
+const layout = { format: 'srec' as const, base: 0x8000, ranges: [{ start: 0, end: 64 }], entry: null, header: [] }
+
+it('impor meminta alamat awal hanya bila data tidak mulai dari 0', async () => {
+  const ask = vi.fn((_: string, suggestion: string): string | null => suggestion)
+  expect([...(await readImage(upload(toIntelHex(rom), 'a.hex'), ask))!.bin]).toEqual([...rom])
+  expect(ask).not.toHaveBeenCalled()
+  const image = (await readImage(upload(toSRecord(rom, layout), 'a.s19'), ask))!
+  expect(ask).toHaveBeenCalledWith(expect.stringContaining('0x8000–0x803F'), '0x8000')
+  expect(image.layout).toEqual(layout)
+  expect(encodeImage(image.bin, 'srec', image.layout)).toBe(toSRecord(rom, layout))
+  expect((await readImage(upload(toSRecord(rom, layout), 'a.s19'), () => '7FF0'))!.bin).toHaveLength(80)
+  expect(await readImage(upload(toSRecord(rom, layout), 'a.s19'), () => null)).toBeNull()
+  await expect(readImage(upload(toSRecord(rom, layout), 'a.s19'), () => 'abc xyz')).rejects.toThrow(/alamat awal/)
+})
+it('nama ekspor mengikuti format', () => {
+  expect([exportName('a.hex', 'hex'), exportName('a-edit.bin', 'srec'), exportName('a.S19', 'bin'), exportName('a.ori', 'bin')])
+    .toEqual(['a-edit.hex', 'a-edit.s19', 'a-edit.bin', 'a.ori-edit.bin'])
+})
+it('format ekspor mengikuti file yang dibuka, termasuk setelah ditukar dengan referensi', () => {
+  const p = useProject.getState
+  p().loadBin(rom, 'a.s19', layout)
+  expect([p().exportFormat, p().binLayout, p().refLayout]).toEqual(['srec', layout, layout])
+  p().loadRef(rom.slice(), 'b.bin')
+  p().swapRef()
+  expect([p().exportFormat, p().binLayout, p().refLayout]).toEqual(['bin', null, layout])
+  p().reset()
 })

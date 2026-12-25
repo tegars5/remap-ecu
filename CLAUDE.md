@@ -9,7 +9,7 @@
 
 ## Arsitektur
 ```
-src/core/      logika murni: binary, mathExpr, xdf, table, checksum, compare
+src/core/      logika murni: binary, mathExpr, cellMath, xdf, xdfText, hexFormats, table, checksum, compare
 src/rt/        real-time: simulator, protocol serial, source, log CSV, playback, tracing
 src/sample/    generator sample project (deterministik)
 src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback), session.ts + sessionDb.ts (simpan otomatis)
@@ -22,7 +22,7 @@ Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`,
 1. BIN bersifat immutable di store. Semua perubahan lewat `commit()` agar undo/redo dan sinkronisasi berjalan.
 2. Nilai fisik selalu dibaca ulang dari byte; jangan simpan salinan nilai tabel di state.
 3. Jangan pernah `eval` persamaan XDF. Gunakan `compileExpr`.
-4. Persamaan yang tidak bisa di-parse atau dibalik berarti item read-only.
+4. Persamaan yang tidak bisa di-parse atau dibalik berarti item read-only. Konversi bisa berbeda tiap sel; pakai `cellConversions`, jangan `conv.toPhysical` langsung.
 5. Alamat di XDF dikonversi ke offset file (base offset) hanya di parser.
 6. Impor lokal memakai ekstensi `.ts`/`.tsx`; hanya sintaks TS yang bisa dihapus (tanpa enum), karena script dijalankan langsung oleh Node.
 7. Sumber data baru mengimplementasikan `DataSource`; algoritma checksum baru ditambahkan ke `CHECKSUMS`.

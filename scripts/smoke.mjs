@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { resolve } from 'node:path'
 import puppeteer from 'puppeteer-core'
 import { createServer, preview } from 'vite'
+import { parseSRecord, toImage, toSRecord } from '../src/core/hexFormats.ts'
 
 const executablePath = [
   process.env.CHROME_PATH,
@@ -26,6 +27,16 @@ const check = (name, ok, info = '') => {
   console.log(`${ok ? 'OK   ' : 'GAGAL'} ${name} ${ok ? '' : info}`)
 }
 
+/** Unggah lewat tombol di header dan arahkan unduhan ke `.smoke/`. */
+async function useFiles({ page, click, wait }) {
+  const cdp = await page.createCDPSession()
+  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('.smoke'), browserContextId: page.browserContext().id })
+  return async (button, file) => {
+    const [chooser] = await Promise.all([page.waitForFileChooser(), click(button, 'header')])
+    await chooser.accept([resolve(file)])
+    await wait(300)
+  }
+}
 
 /** Tiap skenario mendapat konteks browser sendiri sehingga bisa berjalan bersamaan. */
 async function open(name) {
@@ -233,17 +244,52 @@ const scenarios = {
     await wait(50)
     check('undo mengembalikan koreksi', !(await locked()) && !(await body()).includes('(diubah)'))
   },
-  async files({ page, click, cell, body, wait }) {
+  async formats(ctx) {
+    const { page, click, cell, body, wait, shot } = ctx
+    const out = resolve('.smoke/motor-edit.s19')
+    rmSync(out, { force: true })
+    const rom = new Uint8Array(0x140).fill(0xff)
+    rom.set([4, 0, 0, 0x20, 0, 0x3f, 5], 0x100)
+    rom.set([25, 50, 50, 106], 0x110)
+    rom.set([40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150], 0x120)
+    rom.set([100, 200], 0x130)
+    const ranges = [{ start: 0x100, end: 0x107 }, { start: 0x110, end: 0x114 }, { start: 0x120, end: 0x12c }, { start: 0x130, end: 0x132 }]
+    const text = toSRecord(rom, { format: 'srec', base: 0x8000, ranges, entry: null, header: [] })
+    writeFileSync('.smoke/motor.s19', text)
+    writeFileSync('.smoke/rusak.s19', text.replace('0400', '0401'))
+    const upload = await useFiles(ctx)
+    let asked = ''
+    page.once('dialog', d => { asked = d.message(); void d.accept(d.defaultValue()) })
+    await upload('Buka BIN', '.smoke/motor.s19')
+    check('S-Record dibuka setelah menanyakan alamat awal', asked.includes('0x8100–0x8131') && (await body()).includes('motor.s19'), asked)
+    await upload('Buka XDF', 'src/core/fixtures/motronic-1252.xdf')
+    check('XDF Windows-1252 terbaca', (await page.$eval('nav', e => e.innerText)).includes('Zündung – Vollast'))
+    await click('Zündung – Vollast', 'nav')
+    await wait(200)
+    check('persamaan per-sel tampil', [await cell(0, 0), await cell(0, 2), await cell(1, 0), await cell(1, 1)].join() === '10.00,30.00,30.00,80.00', await cell(0, 2))
+    await shot('per-sel')
+    await upload('Buka BIN', '.smoke/rusak.s19')
+    check('S-Record rusak ditolak dan project tetap utuh', /Gagal membuka rusak\.s19: baris 2/.test(await body()) && (await cell(0, 0)) === '10.00', await body())
+    await page.click('[data-cell="0,2"]')
+    await page.keyboard.type('40')
+    await page.keyboard.press('Enter')
+    await click('RPM Axis', 'nav')
+    await wait(100)
+    check('tabel kumulatif tampil sebagai read-only', (await cell(0, 0)) === '1000' && (await body()).includes('dihitung dari sel lain'))
+    await click('Ekspor BIN')
+    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await wait(200)
+    const saved = toImage(parseSRecord(readFileSync(out, 'latin1')), 0x8000)
+    const diff = [...rom.keys()].filter(i => (saved.bin[i] ?? 0xff) !== rom[i])
+    check('ekspor S-Record mempertahankan alamat dan hanya mengubah sel yang diedit', diff.join() === String(0x122) && saved.bin[0x122] === 80
+      && JSON.stringify(saved.layout.ranges) === JSON.stringify(ranges), `${diff} ${JSON.stringify(saved.layout.ranges)}`)
+  },
+  async files(ctx) {
+    const { page, click, cell, body, wait } = ctx
     const out = resolve('.smoke/demo-stock-edit.bin')
     rmSync(out, { force: true })
     writeFileSync('.smoke/rusak.xdf', '<XDFFORMAT><broken')
-    const cdp = await page.createCDPSession()
-    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('.smoke'), browserContextId: page.browserContext().id })
-    const upload = async (button, file) => {
-      const [chooser] = await Promise.all([page.waitForFileChooser(), click(button, 'header')])
-      await chooser.accept([resolve(file)])
-      await wait(300)
-    }
+    const upload = await useFiles(ctx)
     await upload('Buka BIN', 'public/samples/demo-stock.bin')
     check('BIN dibuka dari disk', (await body()).includes('demo-stock.bin'))
     check('XDF sample dilepas dari BIN pengguna', !(await page.$('[data-cell]')) && (await body()).includes('Checksum: belum diatur'))
@@ -270,7 +316,11 @@ const scenarios = {
 }
 
 await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
-  try { await run(await open(name)) } catch (e) { check(`skenario ${name}`, false, e.message) }
+  // Dialog yang tidak dijawab membuat halaman menunggu selamanya.
+  let timer
+  const late = new Promise((_, no) => { timer = setTimeout(no, 60000, new Error('melewati 60 detik')) })
+  try { await Promise.race([open(name).then(run), late]) } catch (e) { check(`skenario ${name}`, false, e.message) }
+  clearTimeout(timer)
 }))
 check('tidak ada error di konsol', errors.length === 0, errors.join('\n'))
 await browser.close()

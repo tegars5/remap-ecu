@@ -2,6 +2,14 @@
 
 Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue atau PR di GitHub.
 
+## 2026-12-26: Kompatibilitas XDF asli dan format file (#9)
+- Persamaan XDF per-sel, per-baris, dan per-kolom, variabel tertaut (`link`, `address`), serta fungsi `CELL`, `THIS`, `THAT`, `ROW`, `COL`, `INDEX`, `MROUND`, operator bit, dan pemisah `;`.
+- Pada 23 XDF publik, item yang hanya tampil sebagai nilai raw turun dari 137 menjadi 3; nilai item lain tidak berubah.
+- Compare ikut memperhitungkan byte dari parameter yang ditautkan.
+- XDF Windows-1252 dan UTF-16 terbaca dengan benar.
+- Impor dan ekspor Intel HEX dan S-Record dengan pemeriksaan checksum per record; alamat dan celah file asal dipertahankan.
+- Smoke test berhenti sendiri bila satu skenario melewati 60 detik.
+
 ## 2026-12-26: Histogram log dan koreksi AFR (#7)
 - Tab **Koreksi AFR**: rata-rata AFR, jumlah sampel, dan selisih terhadap target per sel fuel map, dari log rekaman atau CSV.
 - Filter: sampel minimum per sel, suhu mesin minimum, transien TPS, serta fuel cut dan limiter.
