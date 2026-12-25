@@ -65,7 +65,7 @@ export function Surface3D({ item, grid, xs, ys, rect, live }: Props) {
         yaxis: { ...axis, title: title(item.y.label, item.y.units) },
         zaxis: { ...axis, title: { text: item.units || 'Nilai' } },
         aspectmode: 'manual', aspectratio: { x: 1.1, y: 1.1, z: 0.7 },
-        camera: { eye: { x: -1.45, y: -1.45, z: 0.95 } },
+        camera: { eye: { x: -1.9, y: -1.9, z: 1.15 }, center: { x: 0, y: 0, z: -0.12 } },
       },
     }, { displaylogo: false, displayModeBar: false }).catch(() => setError('Grafik 3D membutuhkan WebGL.'))
   }, [plotly, item, grid, xs, ys, rect])

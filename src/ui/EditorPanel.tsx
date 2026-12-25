@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { blockFits, hex } from '../core/binary.ts'
-import { readGrid } from '../core/table.ts'
 import { useProject, useSelectedItem } from '../store/project.ts'
-import { extent, heat } from './colors.ts'
 import { HexView } from './HexView.tsx'
+import { MapEditor } from './MapEditor.tsx'
 import { FlagEditor, ScalarEditor } from './ScalarEditor.tsx'
-import { StaticGrid } from './StaticGrid.tsx'
 
 export function EditorPanel() {
   const bin = useProject(s => s.bin)
@@ -18,11 +16,7 @@ export function EditorPanel() {
   if (!blockFits(item.block, bin.length)) body = <p className="p-4 text-bad">Alamat item di luar ukuran BIN. XDF mungkin tidak cocok dengan file ini.</p>
   else if (item.kind === 'flag') body = <FlagEditor item={item} />
   else if (item.kind === 'scalar') body = <ScalarEditor item={item} />
-  else {
-    const grid = readGrid(bin, item.block, item.conv)
-    const [min, max] = extent(grid)
-    body = <div className="overflow-auto p-3"><StaticGrid item={item} bin={bin} grid={grid} color={v => heat(v, min, max)} /></div>
-  }
+  else body = <MapEditor item={item} />
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex items-baseline gap-3 border-b border-line px-3 py-2">

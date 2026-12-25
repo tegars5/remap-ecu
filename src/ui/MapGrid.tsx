@@ -101,7 +101,7 @@ export function MapGrid({ item, bin, grid, trace }: Props) {
       <table className="num border-separate border-spacing-px text-xs">
         <thead>
           <tr>
-            <th className="px-1 text-left text-[10px] font-normal text-dim">{item.y.units} \ {item.x.units}</th>
+            <th className="px-1 text-left text-[10px] font-normal text-dim">{[item.y.units, item.x.units].filter(Boolean).join(" \\ ")}</th>
             {xs.map((x, c) => (
               <th key={c} onMouseDown={e => { e.preventDefault(); box.current?.focus(); anchor.current = { r: 0, c }; pick(rows - 1, c, true) }}
                 className={`cursor-pointer px-1 py-0.5 text-right font-normal ${c >= rect.c0 && c <= rect.c1 ? 'bg-line text-ink' : 'bg-raised text-dim'}`}>{x}</th>
