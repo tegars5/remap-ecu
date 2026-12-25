@@ -30,7 +30,7 @@ function ToastView() {
   }, [toast, dismiss])
   if (!toast) return null
   return (
-    <div role="status" className={`fixed top-14 right-4 z-50 flex max-w-md items-start gap-3 border border-l-4 bg-raised p-3 ${TOAST[toast.kind]}`}>
+    <div role="status" className={`fixed right-4 bottom-24 z-50 flex max-w-md items-start gap-3 border border-l-4 bg-raised p-3 ${TOAST[toast.kind]}`}>
       <p><strong>{TOAST_LABEL[toast.kind]}:</strong> {toast.text}</p>
       <button className="btn" onClick={dismiss}>Tutup</button>
     </div>

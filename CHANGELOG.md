@@ -9,6 +9,7 @@ Ringkasan perubahan per Pull Request, terbaru di atas. Nomor merujuk ke issue at
 - Perubahan definisi masuk riwayat undo/redo dan sesi otomatis, dan dikonfirmasi sebelum dibuang.
 - Axis berselang-seling (jarak titik di `mmedmajorstridebits`) kini terbaca benar.
 - Membaca XDF besar jauh lebih cepat karena persamaan yang sama tidak dihitung ulang.
+- Notifikasi pindah ke kanan bawah agar tidak menutupi tombol di atas editor.
 
 ## 2026-12-26: Kompatibilitas XDF asli dan format file (#9)
 - Persamaan XDF per-sel, per-baris, dan per-kolom, variabel tertaut (`link`, `address`), serta fungsi `CELL`, `THIS`, `THAT`, `ROW`, `COL`, `INDEX`, `MROUND`, operator bit, dan pemisah `;`.
