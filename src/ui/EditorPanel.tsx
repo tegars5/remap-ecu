@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { blockFits, hex } from '../core/binary.ts'
+import { openBuilder } from '../store/builder.ts'
 import { useProject, useSelectedItem } from '../store/project.ts'
 import { HexView } from './HexView.tsx'
 import { MapEditor } from './MapEditor.tsx'
@@ -11,7 +12,7 @@ export function EditorPanel() {
   const item = useSelectedItem()
   const [showHex, setShowHex] = useState(true)
   if (!bin) return <p className="p-4 text-dim">Buka file BIN dan XDF, atau muat sample.</p>
-  if (!def) return <p className="p-4 text-dim">Buka file XDF yang cocok dengan BIN ini, atau lihat isinya di tab Hex.</p>
+  if (!def) return <p className="p-4 text-dim">Buka file XDF yang cocok dengan BIN ini. Belum punya? Pilih byte di tab Hex, lalu buat parameternya sendiri.</p>
   if (!item) return <p className="p-4 text-dim">Pilih parameter di daftar kiri.</p>
 
   let body
@@ -25,6 +26,8 @@ export function EditorPanel() {
         <h2 className="text-sm font-semibold">{item.title}</h2>
         <span className="min-w-0 flex-1 truncate text-xs text-dim">{item.description}</span>
         <span className="num text-xs text-dim">0x{hex(item.block.address, 4)} · {item.block.format.bits}-bit</span>
+        <button className="btn" onClick={() => openBuilder(item.id)}>Ubah definisi</button>
+        <button className="btn" onClick={() => useProject.getState().deleteItem(item.id)}>Hapus definisi</button>
         <button className={`btn ${showHex ? 'btn-on' : ''}`} aria-pressed={showHex} onClick={() => setShowHex(!showHex)}>Hex</button>
       </div>
       {item.readOnlyReason && <p className="border-b border-line px-3 py-1 text-xs text-warn">Read-only: {item.readOnlyReason}</p>}

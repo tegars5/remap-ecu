@@ -53,7 +53,10 @@ export function ComparePanel() {
           const image = await readImage(f)
           if (image) s.loadRef(image.bin, f.name, image.layout)
         })}>Buka referensi</button>
-        <button className="btn" onClick={() => confirmDiscard() && s.swapRef()}>Tukar</button>
+        <button className="btn" onClick={() => {
+          const p = useProject.getState()
+          if (confirmDiscard({ xdf: p.isSample && !p.refIsSample })) s.swapRef()
+        }}>Tukar</button>
         <span className="num ml-auto text-dim">
           {regions.reduce((n, r) => n + r.count, 0)} byte berbeda di {regions.length} region
         </span>

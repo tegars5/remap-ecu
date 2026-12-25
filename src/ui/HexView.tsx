@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { hex, minMax } from '../core/binary.ts'
 import { itemBytes } from '../core/table.ts'
+import { openBuilderAt } from '../store/builder.ts'
 import { useProject, useSelectedItem } from '../store/project.ts'
 
 const ROW = 18
@@ -14,9 +15,15 @@ export function HexView() {
   const from = useProject(s => s.selectionFrom)
   const item = useSelectedItem()
   const box = useRef<HTMLDivElement>(null)
+  /** Tombol mouse ditekan di atas sebuah byte, bukan di scrollbar atau panel lain. */
+  const dragging = useRef(false)
   const [view, setView] = useState({ top: 0, height: 200 })
   const [nibble, setNibble] = useState('')
   const [goto, setGoto] = useState('')
+  /** Rentang byte pilihan: titik awal dan titik yang terakhir digeser. */
+  const [range, setRange] = useState<{ anchor: number; head: number } | null>(null)
+  const start = range ? Math.min(range.anchor, range.head) : cursor
+  const count = range ? Math.abs(range.anchor - range.head) + 1 : 1
 
   const ofItem = useMemo(() => (item ? itemBytes(item) : new Set<number>()), [item])
   const ofCells = useMemo(() => (item ? itemBytes(item, rect) : new Set<number>()), [item, rect])
@@ -45,19 +52,28 @@ export function HexView() {
     reveal(first)
   }, [ofCells, from])
   useEffect(() => setNibble(''), [cursor])
+  useEffect(() => setRange(null), [bin?.length, item?.id])
 
   if (!bin) return <p className="p-4 text-dim">Buka file BIN untuk melihat isinya.</p>
 
+  const clamp = (offset: number) => Math.min(bin.length - 1, Math.max(0, offset))
   const move = (offset: number) => {
-    const o = Math.min(bin.length - 1, Math.max(0, offset))
+    const o = clamp(offset)
+    setRange(null)
     useProject.getState().selectOffset(o)
     reveal(o)
+  }
+  /** Perluas rentang tanpa mengganti parameter yang dipilih. */
+  const extend = (offset: number) => {
+    const head = clamp(offset)
+    setRange(r => ({ anchor: r?.anchor ?? cursor, head }))
+    reveal(head)
   }
   const onKey = (e: React.KeyboardEvent) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -16, ArrowDown: 16, PageUp: -256, PageDown: 256 }[e.key]
-    if (step) { e.preventDefault(); return move(cursor + step) }
-    if (e.key === 'Escape') return setNibble('')
+    if (step) { e.preventDefault(); return e.shiftKey ? extend((range?.head ?? cursor) + step) : move(cursor + step) }
+    if (e.key === 'Escape') { setRange(null); return setNibble('') }
     if (!/^[0-9a-f]$/i.test(e.key)) return
     e.preventDefault()
     if (!nibble) return setNibble(e.key)
@@ -87,13 +103,15 @@ export function HexView() {
           0x{hex(cursor, 6)} = {nibble ? `${nibble.toUpperCase()}_` : hex(bin[cursor] ?? 0, 2)} ({bin[cursor]})
           {ref && ref[cursor] !== bin[cursor] && <span className="text-warn"> referensi {ref[cursor] === undefined ? '—' : hex(ref[cursor], 2)}</span>}
         </span>
+        <button className="btn" title="Drag atau Shift+klik untuk memilih rentang byte" onClick={() => openBuilderAt(start, count)}>Buat Parameter dari Pilihan</button>
+        {range && <span className="num" data-testid="hex-range">0x{hex(start, 6)}–0x{hex(start + count - 1, 6)} ({count} byte)</span>}
         <span className="ml-auto text-dim">
           <span className="text-accent">oranye</span> sel dipilih · <span className="text-[#7eb8f5]">biru</span> item · <span className="text-warn underline">garis bawah</span> beda dari referensi
         </span>
       </div>
       <div ref={box} tabIndex={0} role="application" aria-label="Isi BIN, ketik dua digit hex untuk mengubah byte" onKeyDown={onKey}
         onScroll={e => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
-        className="num relative min-h-0 flex-1 overflow-auto text-xs">
+        className="num relative min-h-0 flex-1 overflow-auto text-xs select-none">
         <div style={{ height: rows * ROW }} />
         {Array.from({ length: Math.max(0, last - first) }, (_, k) => {
           const base = (first + k) * 16
@@ -103,10 +121,19 @@ export function HexView() {
               <span className="w-20 text-dim">{hex(base, 6)}</span>
               {bytes.map((b, i) => {
                 const o = base + i
-                const bg = ofCells.has(o) ? 'bg-accent text-black' : ofItem.has(o) ? 'bg-[#1a3a63]' : ''
+                const bg = range && o >= start && o < start + count ? 'bg-ink text-black' : ofCells.has(o) ? 'bg-accent text-black' : ofItem.has(o) ? 'bg-[#1a3a63]' : ''
                 const diff = ref && ref[o] !== b ? `underline ${bg.includes('text-black') ? '' : 'text-warn'}` : ''
                 return (
-                  <span key={i} onMouseDown={() => useProject.getState().selectOffset(o)}
+                  <span key={i} data-offset={o}
+                    onMouseDown={e => {
+                      if (e.button !== 0) return
+                      dragging.current = true
+                      ;(e.shiftKey ? extend : move)(o)
+                    }}
+                    onMouseEnter={e => {
+                      if (e.buttons !== 1) dragging.current = false
+                      else if (dragging.current) extend(o)
+                    }}
                     className={`w-6 cursor-pointer text-center ${i === 8 ? 'ml-2' : ''} ${bg} ${diff} ${o === cursor ? 'outline outline-ink' : ''}`}>
                     {hex(b, 2)}
                   </span>

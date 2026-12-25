@@ -7,6 +7,7 @@ import { ComparePanel } from './ComparePanel.tsx'
 import { Dashboard } from './Dashboard.tsx'
 import { EditorPanel } from './EditorPanel.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
+import { DraftDialog } from './DraftDialog.tsx'
 import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
@@ -50,6 +51,7 @@ export function App() {
       void startSession()
     }
     const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector('dialog[open]')) return
       if (!(e.ctrlKey || e.metaKey) || (e.target as HTMLElement).closest('input, select, textarea')) return
       const k = e.key.toLowerCase()
       if (k === 'z' && !e.shiftKey) { e.preventDefault(); useProject.getState().undo() }
@@ -89,6 +91,7 @@ export function App() {
         </main>
       </div>
       <RtBar />
+      <DraftDialog />
       <ToastView />
     </div>
   )

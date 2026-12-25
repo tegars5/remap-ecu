@@ -3,9 +3,9 @@ import { useShallow } from 'zustand/react/shallow'
 import { verifyChecksum } from '../core/checksum.ts'
 import { FORMATS, type FileFormat } from '../core/hexFormats.ts'
 import { decodeXdf } from '../core/xdfText.ts'
-import { isDirty, useProject } from '../store/project.ts'
+import { isDirty, isXdfDirty, useProject } from '../store/project.ts'
 import { useSession } from '../store/session.ts'
-import { confirmDiscard, exportBin, IMAGE_FILES, openWith, readBytes, readImage } from './files.ts'
+import { confirmDiscard, exportBin, exportXdf, IMAGE_FILES, openWith, readBytes, readImage } from './files.ts'
 import { loadSampleProject } from './sample.ts'
 import { resetSession } from './session.ts'
 
@@ -37,7 +37,7 @@ export function Toolbar() {
   const s = useProject(useShallow(p => ({
     bin: p.bin, savedBin: p.savedBin, binName: p.binName, xdfName: p.xdfName, undoStack: p.undoStack, redoStack: p.redoStack,
     undo: p.undo, redo: p.redo, loadBin: p.loadBin, loadXdf: p.loadXdf,
-    exportFormat: p.exportFormat, setExportFormat: p.setExportFormat,
+    hasXdf: !!p.def, xdfDirty: isXdfDirty(p), exportFormat: p.exportFormat, setExportFormat: p.setExportFormat,
   })))
   const dirty = useMemo(() => isDirty({ bin: s.bin, savedBin: s.savedBin }), [s.bin, s.savedBin])
   return (
@@ -45,22 +45,26 @@ export function Toolbar() {
       <h1 className="mr-2 text-sm font-bold tracking-wide">REMAP<span className="text-accent">ECU</span></h1>
       <button className="btn" onClick={() => openWith(IMAGE_FILES, async f => {
         const image = await readImage(f)
-        if (image && confirmDiscard()) s.loadBin(image.bin, f.name, image.layout)
+        if (image && confirmDiscard({ xdf: useProject.getState().isSample })) s.loadBin(image.bin, f.name, image.layout)
       })}>Buka BIN</button>
-      <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(decodeXdf(await readBytes(f)), f.name))}>Buka XDF</button>
-      <button className="btn" onClick={() => confirmDiscard() && loadSampleProject()}>Muat sample</button>
+      <button className="btn" onClick={() => openWith('.xdf,.xml', async f => {
+        const text = decodeXdf(await readBytes(f))
+        if (confirmDiscard({ bin: false, xdf: true })) s.loadXdf(text, f.name)
+      })}>Buka XDF</button>
+      <button className="btn" onClick={() => confirmDiscard({ xdf: true }) && loadSampleProject()}>Muat sample</button>
       <button className="btn" title="Hapus sesi tersimpan dan mulai ulang dari sample" onClick={() => void resetSession()}>Reset sesi</button>
       <button className="btn" disabled={!s.bin} onClick={exportBin}>Ekspor BIN</button>
       <select className="field" aria-label="Format ekspor" disabled={!s.bin} value={s.exportFormat} onChange={e => s.setExportFormat(e.target.value as FileFormat)}>
         {(Object.keys(FORMATS) as FileFormat[]).map(k => <option key={k} value={k}>{FORMATS[k].label}</option>)}
       </select>
+      <button className="btn" disabled={!s.hasXdf} onClick={exportXdf}>Ekspor XDF</button>
       <span className="mx-1 h-5 border-l border-line" />
       <button className="btn" disabled={!s.undoStack.length} title={s.undoStack.at(-1)?.label} onClick={s.undo}>Undo</button>
       <button className="btn" disabled={!s.redoStack.length} title={s.redoStack.at(-1)?.label} onClick={s.redo}>Redo</button>
       <div className="ml-auto flex items-center gap-3">
         <span className="num text-xs text-dim">
           {s.binName || 'Belum ada BIN'}{dirty && <span className="text-accent"> (diubah)</span>}
-          {s.xdfName && ` · ${s.xdfName}`}
+          {s.xdfName && ` · ${s.xdfName}`}{s.xdfDirty && <span className="text-accent"> (XDF diubah)</span>}
         </span>
         <SessionStatus />
         <ChecksumBadge />

@@ -58,3 +58,9 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] Encoding Windows-1252 dan UTF-16 untuk XDF
 - [x] Impor/ekspor Intel HEX dan Motorola S-Record
 - [x] Fixture, unit test, dan smoke test
+
+## Fase 10: XDF builder (#11)
+- [x] Seleksi rentang byte di hex viewer dan tebakan parameter
+- [x] Editor definisi tabel, scalar, dan flag dengan preview dari BIN
+- [x] Serializer XDF, tombol Ekspor XDF, undo, dan sesi otomatis
+- [x] Unit test round-trip dan smoke test
