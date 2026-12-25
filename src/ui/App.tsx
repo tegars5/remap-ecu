@@ -8,6 +8,7 @@ import { Dashboard } from './Dashboard.tsx'
 import { EditorPanel } from './EditorPanel.tsx'
 import { ErrorBoundary } from './ErrorBoundary.tsx'
 import { DraftDialog } from './DraftDialog.tsx'
+import { Guide, openGuideOnce } from './Guide.tsx'
 import { HexView } from './HexView.tsx'
 import { ParamList } from './ParamList.tsx'
 import { RtBar } from './RtBar.tsx'
@@ -48,7 +49,8 @@ export function App() {
     // StrictMode menjalankan efek dua kali; sesi cukup dimulai sekali.
     if (!started) {
       started = true
-      void startSession()
+      // Pengguna yang kembali ke project-nya sendiri tidak perlu panduan.
+      void startSession().then(() => { if (useProject.getState().isSample) openGuideOnce() })
     }
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector('dialog[open]')) return
@@ -92,6 +94,7 @@ export function App() {
       </div>
       <RtBar />
       <DraftDialog />
+      <Guide />
       <ToastView />
     </div>
   )
