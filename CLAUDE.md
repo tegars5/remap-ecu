@@ -1,0 +1,30 @@
+# CLAUDE.md
+
+## Perintah
+- `npm run dev`: server development
+- `npm run test`: Vitest
+- `npm run build`: type-check lalu build produksi
+- `npm run samples`: buat ulang `public/samples/*` dari `src/sample/buildSample.ts`
+- `npm run smoke`: uji browser (butuh Chrome/Edge, jalankan `npm run build` dulu)
+
+## Arsitektur
+```
+src/core/      logika murni: binary, mathExpr, xdf, table, checksum, compare
+src/rt/        real-time: simulator, protocol serial, source, log CSV, playback, tracing
+src/sample/    generator sample project (deterministik)
+src/store/     state Zustand: project.ts (BIN/XDF/undo), rt.ts (live/rekam/playback)
+src/ui/        komponen React
+scripts/       generator sample dan smoke test
+```
+Arah dependensi: `ui -> store -> rt/core`. `core` tidak boleh mengimpor `store`, `ui`, atau React.
+
+## Rules
+1. BIN bersifat immutable di store. Semua perubahan lewat `commit()` agar undo/redo dan sinkronisasi berjalan.
+2. Nilai fisik selalu dibaca ulang dari byte; jangan simpan salinan nilai tabel di state.
+3. Jangan pernah `eval` persamaan XDF. Gunakan `compileExpr`.
+4. Persamaan yang tidak bisa di-parse atau dibalik berarti item read-only.
+5. Alamat di XDF dikonversi ke offset file (base offset) hanya di parser.
+6. Impor lokal memakai ekstensi `.ts`/`.tsx`; hanya sintaks TS yang bisa dihapus (tanpa enum), karena script dijalankan langsung oleh Node.
+7. Sumber data baru mengimplementasikan `DataSource`; algoritma checksum baru ditambahkan ke `CHECKSUMS`.
+8. Fitur inti baru wajib punya unit test. Test dan build harus hijau sebelum commit.
+9. Warna dan gaya mengikuti `DESIGN.md`.

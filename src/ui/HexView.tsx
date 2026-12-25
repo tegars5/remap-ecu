@@ -1,0 +1,124 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { hex } from '../core/binary.ts'
+import { itemBytes } from '../core/table.ts'
+import { useProject, useSelectedItem } from '../store/project.ts'
+
+const ROW = 18
+const ascii = (b: number) => (b >= 32 && b < 127 ? String.fromCharCode(b) : '.')
+
+export function HexView() {
+  const bin = useProject(s => s.bin)
+  const ref = useProject(s => s.ref)
+  const rect = useProject(s => s.rect)
+  const cursor = useProject(s => s.hexCursor)
+  const from = useProject(s => s.selectionFrom)
+  const item = useSelectedItem()
+  const box = useRef<HTMLDivElement>(null)
+  const [view, setView] = useState({ top: 0, height: 200 })
+  const [nibble, setNibble] = useState('')
+  const [goto, setGoto] = useState('')
+
+  const ofItem = useMemo(() => (item ? itemBytes(item) : new Set<number>()), [item])
+  const ofCells = useMemo(() => (item ? itemBytes(item, rect) : new Set<number>()), [item, rect])
+
+  const reveal = (offset: number) => {
+    const el = box.current
+    if (!el) return
+    const y = Math.floor(offset / 16) * ROW
+    if (y < el.scrollTop || y > el.scrollTop + el.clientHeight - ROW * 2) el.scrollTop = Math.max(0, y - ROW * 2)
+  }
+
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const update = () => setView({ top: el.scrollTop, height: el.clientHeight })
+    const ro = new ResizeObserver(update)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [bin === null])
+
+  // Pilihan dari editor menggerakkan hex viewer; klik di hex tidak.
+  useEffect(() => {
+    if (from !== 'editor' || !ofCells.size) return
+    const first = Math.min(...ofCells)
+    useProject.setState({ hexCursor: first })
+    reveal(first)
+  }, [ofCells, from])
+  useEffect(() => setNibble(''), [cursor])
+
+  if (!bin) return <p className="p-4 text-dim">Buka file BIN untuk melihat isinya.</p>
+
+  const move = (offset: number) => {
+    const o = Math.min(bin.length - 1, Math.max(0, offset))
+    useProject.getState().selectOffset(o)
+    reveal(o)
+  }
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -16, ArrowDown: 16, PageUp: -256, PageDown: 256 }[e.key]
+    if (step) { e.preventDefault(); return move(cursor + step) }
+    if (e.key === 'Escape') return setNibble('')
+    if (!/^[0-9a-f]$/i.test(e.key)) return
+    e.preventDefault()
+    if (!nibble) return setNibble(e.key)
+    const value = parseInt(nibble + e.key, 16)
+    setNibble('')
+    if (value !== bin[cursor]) useProject.getState().commit(`Hex 0x${hex(cursor)}`, [{ offset: cursor, bytes: Uint8Array.of(value) }])
+    move(cursor + 1)
+  }
+
+  const rows = Math.ceil(bin.length / 16)
+  const first = Math.max(0, Math.floor(view.top / ROW) - 4)
+  const last = Math.min(rows, Math.ceil((view.top + view.height) / ROW) + 4)
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-panel">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-1 text-xs">
+        <span className="head">Hex</span>
+        <form onSubmit={e => {
+          e.preventDefault()
+          const n = parseInt(goto.replace(/^0x/i, ''), 16)
+          if (Number.isNaN(n) || n >= bin.length) useProject.getState().notify('error', 'Alamat tidak ada di BIN')
+          else move(n)
+        }}>
+          <input className="field num w-28" placeholder="Alamat (hex)" aria-label="Pergi ke alamat hex" value={goto} onChange={e => setGoto(e.target.value)} />
+        </form>
+        <span className="num" data-testid="hex-status">
+          0x{hex(cursor, 6)} = {nibble ? `${nibble.toUpperCase()}_` : hex(bin[cursor] ?? 0, 2)} ({bin[cursor]})
+          {ref && ref[cursor] !== bin[cursor] && <span className="text-warn"> referensi {ref[cursor] === undefined ? '—' : hex(ref[cursor], 2)}</span>}
+        </span>
+        <span className="ml-auto text-dim">
+          <span className="text-accent">oranye</span> sel dipilih · <span className="text-[#7eb8f5]">biru</span> item · <span className="text-warn underline">garis bawah</span> beda dari referensi
+        </span>
+      </div>
+      <div ref={box} tabIndex={0} role="application" aria-label="Isi BIN, ketik dua digit hex untuk mengubah byte" onKeyDown={onKey}
+        onScroll={e => setView({ top: e.currentTarget.scrollTop, height: e.currentTarget.clientHeight })}
+        className="num relative min-h-0 flex-1 overflow-auto text-xs">
+        <div style={{ height: rows * ROW }} />
+        {Array.from({ length: Math.max(0, last - first) }, (_, k) => {
+          const base = (first + k) * 16
+          const bytes = [...bin.subarray(base, base + 16)]
+          return (
+            <div key={base} className="absolute left-0 flex whitespace-pre px-3 leading-[18px]" style={{ top: (first + k) * ROW }}>
+              <span className="w-20 text-dim">{hex(base, 6)}</span>
+              {bytes.map((b, i) => {
+                const o = base + i
+                const bg = ofCells.has(o) ? 'bg-accent text-black' : ofItem.has(o) ? 'bg-[#1a3a63]' : ''
+                const diff = ref && ref[o] !== b ? `underline ${bg.includes('text-black') ? '' : 'text-warn'}` : ''
+                return (
+                  <span key={i} onMouseDown={() => useProject.getState().selectOffset(o)}
+                    className={`w-6 cursor-pointer text-center ${i === 8 ? 'ml-2' : ''} ${bg} ${diff} ${o === cursor ? 'outline outline-ink' : ''}`}>
+                    {hex(b, 2)}
+                  </span>
+                )
+              })}
+              <span className="ml-4 text-dim" style={{ marginLeft: bytes.length < 16 ? (16 - bytes.length) * 24 + (bytes.length <= 8 ? 24 : 16) : undefined }}>
+                {bytes.map(ascii).join('')}
+              </span>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}

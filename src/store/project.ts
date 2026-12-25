@@ -1,0 +1,201 @@
+import { create } from 'zustand'
+import { applyPatches, blockFits, hex } from '../core/binary.ts'
+import { checksumPatch, verifyChecksum } from '../core/checksum.ts'
+import { cellAtOffset, writeCells, type Rect } from '../core/table.ts'
+import type { ChecksumDef, Patch, XdfDefinition, XdfItem } from '../core/types.ts'
+import { parseXdf } from '../core/xdf.ts'
+
+export type Tab = 'editor' | 'hex' | 'compare' | 'checksum' | 'dashboard'
+export interface Toast { kind: 'info' | 'warn' | 'error'; text: string; key: number }
+
+interface HistoryEntry { label: string; forward: Patch[]; backward: Patch[] }
+
+export interface ProjectState {
+  bin: Uint8Array | null
+  binName: string
+  /** BIN pada saat dibuka atau terakhir diekspor, untuk mendeteksi perubahan. */
+  savedBin: Uint8Array | null
+  ref: Uint8Array | null
+  refName: string
+  def: XdfDefinition | null
+  xdfName: string
+  isSample: boolean
+  checksums: ChecksumDef[]
+  autoChecksum: boolean
+  selectedId: string | null
+  rect: Rect
+  hexCursor: number
+  /** Asal pilihan terakhir; hex viewer hanya bergulir jika pilihan datang dari luar. */
+  selectionFrom: 'hex' | 'editor'
+  undoStack: HistoryEntry[]
+  redoStack: HistoryEntry[]
+  tab: Tab
+  toast: Toast | null
+
+  setTab: (tab: Tab) => void
+  notify: (kind: Toast['kind'], text: string) => void
+  dismiss: () => void
+  loadBin: (bytes: Uint8Array, name: string) => void
+  loadRef: (bytes: Uint8Array, name: string) => void
+  loadXdf: (xml: string, name: string) => void
+  loadProject: (p: { bin: Uint8Array; binName: string; ref: Uint8Array; refName: string; xml: string; xdfName: string }) => void
+  swapRef: () => void
+  select: (id: string, rect?: Rect) => void
+  setRect: (rect: Rect) => void
+  selectOffset: (offset: number) => void
+  /** Satu-satunya jalan untuk mengubah BIN. */
+  commit: (label: string, patches: Patch[]) => void
+  writeValues: (label: string, item: XdfItem, row: number, col: number, values: (number | null)[][]) => void
+  undo: () => void
+  redo: () => void
+  setChecksums: (c: ChecksumDef[]) => void
+  setAutoChecksum: (on: boolean) => void
+  fixChecksums: () => boolean
+  markSaved: () => void
+}
+
+const ORIGIN: Rect = { r0: 0, c0: 0, r1: 0, c1: 0 }
+const MAX_HISTORY = 200
+let toastKey = 0
+
+const fileState = (bin: Uint8Array, name: string) => ({
+  bin, binName: name, savedBin: bin, undoStack: [], redoStack: [], hexCursor: 0,
+})
+const xdfState = (def: XdfDefinition, name: string) => ({
+  def, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
+  selectionFrom: 'editor' as const,
+})
+
+export const useProject = create<ProjectState>()((set, get) => ({
+  bin: null, binName: '', savedBin: null, ref: null, refName: '', def: null, xdfName: '', isSample: false,
+  checksums: [], autoChecksum: true, selectedId: null, rect: ORIGIN, hexCursor: 0, selectionFrom: 'editor',
+  undoStack: [], redoStack: [], tab: 'editor', toast: null,
+
+  setTab: tab => set({ tab }),
+  notify: (kind, text) => set({ toast: { kind, text, key: ++toastKey } }),
+  dismiss: () => set({ toast: null }),
+
+  loadBin: (bytes, name) => {
+    if (!bytes.length) throw new Error('File BIN kosong')
+    // File baru menjadi referensi awal sehingga Compare menunjukkan editan sejak dibuka.
+    set({ ...fileState(bytes, name), ref: bytes, refName: `${name} (asli)`, isSample: false })
+    warnMisfit(get)
+  },
+  loadRef: (bytes, name) => {
+    if (!bytes.length) throw new Error('File BIN kosong')
+    set({ ref: bytes, refName: name })
+    const { bin, notify } = get()
+    if (bin && bin.length !== bytes.length) {
+      notify('warn', `Ukuran referensi (${bytes.length} byte) berbeda dari BIN kerja (${bin.length} byte)`)
+    }
+  },
+  loadXdf: (xml, name) => {
+    const def = parseXdf(xml)
+    set({ ...xdfState(def, name), isSample: false })
+    if (def.warnings.length) get().notify('warn', `${def.warnings.length} peringatan XDF: ${def.warnings[0]}`)
+    warnMisfit(get)
+  },
+  loadProject: p => {
+    const def = parseXdf(p.xml)
+    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xdfName), ref: p.ref, refName: p.refName, isSample: true })
+  },
+  swapRef: () => {
+    const { bin, ref, binName, refName } = get()
+    if (!bin || !ref) return
+    set({ ...fileState(ref, refName), ref: bin, refName: binName })
+  },
+
+  select: (id, rect = ORIGIN) => set({ selectedId: id, rect, selectionFrom: 'editor' }),
+  setRect: rect => set({ rect, selectionFrom: 'editor' }),
+  selectOffset: offset => {
+    const { bin, def, selectedId } = get()
+    if (!bin || offset < 0 || offset >= bin.length) return
+    const items = def?.items ?? []
+    const current = items.find(i => i.id === selectedId)
+    for (const item of current ? [current, ...items] : items) {
+      const cell = cellAtOffset(item.block, offset)
+      if (!cell) continue
+      set({
+        hexCursor: offset, selectionFrom: 'hex', selectedId: item.id,
+        rect: { r0: cell.row, r1: cell.row, c0: cell.col, c1: cell.col },
+      })
+      return
+    }
+    set({ hexCursor: offset, selectionFrom: 'hex' })
+  },
+
+  commit: (label, patches) => {
+    const { bin, undoStack } = get()
+    if (!bin || !patches.length) return
+    const next = applyPatches(bin, patches)
+    const backward = patches.map(p => ({ offset: p.offset, bytes: bin.slice(p.offset, p.offset + p.bytes.length) }))
+    set({ bin: next, undoStack: [...undoStack, { label, forward: patches, backward }].slice(-MAX_HISTORY), redoStack: [] })
+  },
+  writeValues: (label, item, row, col, values) => {
+    const { bin, commit, notify } = get()
+    if (!bin || item.kind === 'flag') return
+    if (item.readOnlyReason) return notify('error', `Read-only: ${item.readOnlyReason}`)
+    try {
+      const r = writeCells(bin, item.block, item.conv, row, col, values)
+      commit(`${label}: ${item.title}`, r.patches)
+      if (r.clipped) notify('warn', `${r.clipped} sel dibatasi ke rentang ${item.block.format.bits}-bit`)
+      else if (!r.patches.length) notify('info', 'Tidak ada sel yang berubah (nilai sama atau di bawah resolusi)')
+    } catch (e) {
+      notify('error', (e as Error).message)
+    }
+  },
+  undo: () => {
+    const { bin, undoStack, redoStack } = get()
+    const entry = undoStack.at(-1)
+    if (!bin || !entry) return
+    set({ bin: applyPatches(bin, entry.backward), undoStack: undoStack.slice(0, -1), redoStack: [...redoStack, entry] })
+  },
+  redo: () => {
+    const { bin, undoStack, redoStack } = get()
+    const entry = redoStack.at(-1)
+    if (!bin || !entry) return
+    set({ bin: applyPatches(bin, entry.forward), redoStack: redoStack.slice(0, -1), undoStack: [...undoStack, entry] })
+  },
+
+  setChecksums: checksums => set({ checksums }),
+  setAutoChecksum: autoChecksum => set({ autoChecksum }),
+  fixChecksums: () => {
+    const { checksums, notify } = get()
+    try {
+      // Dua putaran: menyimpan satu checksum bisa mengubah region checksum lain.
+      for (let pass = 0; pass < 2; pass++) {
+        for (const def of checksums) {
+          const bin = get().bin
+          if (bin && def.algorithm && !verifyChecksum(bin, def).valid) get().commit('Koreksi checksum', [checksumPatch(bin, def)])
+        }
+      }
+      const bin = get().bin
+      if (bin && checksums.some(d => d.algorithm && !verifyChecksum(bin, d).valid)) {
+        notify('error', 'Checksum saling bergantung dan tidak bisa dibuat valid bersamaan')
+        return false
+      }
+      return true
+    } catch (e) {
+      notify('error', (e as Error).message)
+      return false
+    }
+  },
+  markSaved: () => set({ savedBin: get().bin }),
+}))
+
+function warnMisfit(get: () => ProjectState) {
+  const { bin, def, notify } = get()
+  if (!bin || !def) return
+  const bad = def.items.filter(i => !blockFits(i.block, bin.length))
+  if (bad.length) {
+    notify('warn', `${bad.length} item berada di luar BIN (contoh: ${bad[0].title} di 0x${hex(bad[0].block.address)}). XDF mungkin tidak cocok.`)
+  }
+}
+
+/** Undo bisa menghasilkan array baru dengan isi sama, jadi bandingkan isinya. */
+export function isDirty({ bin, savedBin }: Pick<ProjectState, 'bin' | 'savedBin'>): boolean {
+  return !!bin && !!savedBin && bin !== savedBin && bin.some((b, i) => b !== savedBin[i])
+}
+
+export const useSelectedItem = () =>
+  useProject(s => s.def?.items.find(i => i.id === s.selectedId) ?? null)

@@ -1,0 +1,182 @@
+// Uji alur utama di Chrome/Edge headless terhadap hasil `npm run build`, atau server development dengan `--dev`.
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import puppeteer from 'puppeteer-core'
+import { createServer, preview } from 'vite'
+
+const executablePath = [
+  process.env.CHROME_PATH,
+  'C:/Program Files/Google/Chrome/Application/chrome.exe',
+  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  '/usr/bin/google-chrome', '/usr/bin/chromium',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+].find(p => p && existsSync(p))
+if (!executablePath) throw new Error('Chrome/Edge tidak ditemukan. Atur CHROME_PATH.')
+
+mkdirSync('.smoke', { recursive: true })
+const server = process.argv.includes('--dev')
+  ? await (await createServer({ server: { port: 4180 } })).listen()
+  : await preview({ preview: { port: 4179 } })
+const url = server.resolvedUrls.local[0]
+const browser = await puppeteer.launch({ executablePath, headless: true, args: ['--enable-unsafe-swiftshader', '--window-size=1440,900'] })
+const errors = []
+let failed = 0
+const check = (name, ok, info = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'OK   ' : 'GAGAL'} ${name} ${ok ? '' : info}`)
+}
+
+
+/** Tiap skenario mendapat konteks browser sendiri sehingga bisa berjalan bersamaan. */
+async function open(name) {
+  const page = await (await browser.createBrowserContext()).newPage()
+  await page.setViewport({ width: 1440, height: 900 })
+  page.on('pageerror', e => errors.push(`${name}: ${e.stack ?? e.message}`))
+  page.on('console', m => { if (m.type() === 'error') errors.push(`${name}: ${m.text()}`) })
+  page.setDefaultTimeout(10000)
+  await page.goto(url)
+  await page.waitForSelector('[data-cell="0,0"]')
+  return {
+    page,
+    shot: n => page.screenshot({ path: `.smoke/${n}.png` }),
+    click: async (text, scope = 'body') => {
+      const h = await page.waitForFunction((t, s) => [...document.querySelectorAll(`${s} button`)]
+        .find(b => b.textContent.trim() === t || [...b.children].some(c => c.textContent === t)), {}, text, scope)
+      await h.asElement().click()
+    },
+    cell: (r, c) => page.$eval(`[data-cell="${r},${c}"]`, e => e.textContent),
+    body: () => page.$eval('body', e => e.innerText),
+    wait: ms => new Promise(r => setTimeout(r, ms)),
+  }
+}
+
+const scenarios = {
+  async editor({ page, shot, click, cell, body, wait }) {
+    check('sample dimuat otomatis', (await body()).includes('demo-tuned.bin'))
+    check('checksum sample valid', (await body()).includes('Checksum: valid'))
+    await page.waitForSelector('[data-testid="surface"] canvas')
+    await wait(800)
+    await shot('editor')
+
+    const before = await cell(2, 2)
+    await page.click('[data-cell="2,2"]')
+    await page.keyboard.type('4.2')
+    await page.keyboard.press('Enter')
+    check('ketik nilai mengubah sel', (await cell(2, 2)) === '4.200', await cell(2, 2))
+    check('checksum menjadi tidak cocok', (await body()).includes('perlu koreksi'))
+    check('hex mengikuti sel', (await page.$eval('[data-testid="hex-status"]', e => e.textContent)).startsWith('0x001144'))
+    await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control')
+    check('undo mengembalikan sel', (await cell(2, 2)) === before)
+
+    const from = await (await page.$('[data-cell="4,4"]')).boundingBox()
+    const to = await (await page.$('[data-cell="6,8"]')).boundingBox()
+    await page.mouse.move(from.x + 5, from.y + 5)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 5, to.y + 5, { steps: 6 })
+    await page.mouse.up()
+    check('drag memilih 3×5 sel', (await body()).includes('3×5 sel'))
+    const v = Number(await cell(5, 6))
+    await click('Terapkan')
+    check('operasi % pada pilihan', Math.abs(Number(await cell(5, 6)) - v * 1.02) < 0.005)
+    const ends = [Number(await cell(5, 4)), Number(await cell(5, 8))]
+    await click('Interpolasi H')
+    check('interpolasi horizontal', Math.abs(Number(await cell(5, 6)) - (ends[0] + ends[1]) / 2) < 0.006)
+  },
+  async panels({ page, shot, click, body, wait }) {
+    await click('Rev Limiter', 'nav')
+    await page.waitForSelector('input[aria-label="Rev Limiter"]')
+    check('scalar terbaca', (await page.$eval('input[aria-label="Rev Limiter"]', e => e.value)) === '11200')
+    await click('Shift Light', 'nav')
+    check('flag tampil', (await body()).includes('Mask 0x08'))
+    await click('Coolant Fuel Correction', 'nav')
+    await wait(200)
+    await shot('curve')
+
+    await click('Compare', '[role=tablist]')
+    await click('Fuel Map', 'nav')
+    await wait(200)
+    await shot('compare')
+    check('compare menampilkan item berbeda', /Item berbeda \(6\)/i.test(await body()))
+    await click('Hex', '[role=tablist]')
+    await wait(200)
+    await shot('hex')
+    await click('Checksum', '[role=tablist]')
+    await click('Koreksi checksum')
+    check('koreksi checksum', (await body()).includes('Checksum: valid'))
+    await shot('checksum')
+  },
+  async rt({ page, shot, click, body, wait }) {
+    const rpm = () => page.$eval('[data-testid="readouts"]', e => Number(/RPM (\d+)/.exec(e.textContent)?.[1]))
+    await page.select('select[aria-label="Mode simulator"]', 'pull')
+    await click('Mulai')
+    await page.waitForSelector('[data-trace="main"]')
+    await click('Rekam')
+    const seen = new Set()
+    for (let i = 0; i < 12; i++) {
+      seen.add(await page.$eval('[data-trace="main"]', e => e.dataset.cell))
+      await wait(250)
+    }
+    check('sel tracing berpindah mengikuti mesin', seen.size >= 3, [...seen].join(' '))
+    check('simulator mengirim RPM', (await rpm()) > 600)
+    await shot('tracing')
+    await click('Dashboard', '[role=tablist]')
+    await wait(1500)
+    await shot('dashboard-live')
+    await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.startsWith('Selesai rekam')).click())
+    check('rekaman menjadi log', /rekaman-\d+\.csv/.test(await body()))
+    await click('Berhenti')
+    await click('Putar')
+    await wait(400)
+    check('playback rekaman', (await page.$eval('[data-testid="rt-status"]', e => e.textContent)) === 'Playback')
+    await click('Log contoh')
+    await page.waitForFunction(() => document.body.innerText.includes('demo-log.csv'))
+    const box = await (await page.$('[data-testid="strips"]')).boundingBox()
+    await page.mouse.click(box.x + 152 + (box.width - 152) * 0.7, box.y + 40)
+    await wait(200)
+    const pos = Number(await page.$eval('input[aria-label="Posisi log"]', e => e.value))
+    check('klik grafik memindahkan posisi log', Math.abs(pos / 74900 - 0.7) < 0.02, pos)
+    await shot('dashboard-log')
+    await click('Editor', '[role=tablist]')
+    check('tracing mengikuti log', !!(await page.$('[data-trace="main"]')))
+  },
+  async files({ page, click, cell, body, wait }) {
+    const out = resolve('.smoke/demo-stock-edit.bin')
+    rmSync(out, { force: true })
+    writeFileSync('.smoke/rusak.xdf', '<XDFFORMAT><broken')
+    const cdp = await page.createCDPSession()
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: resolve('.smoke'), browserContextId: page.browserContext().id })
+    const upload = async (button, file) => {
+      const [chooser] = await Promise.all([page.waitForFileChooser(), click(button, 'header')])
+      await chooser.accept([resolve(file)])
+      await wait(300)
+    }
+    await upload('Buka BIN', 'public/samples/demo-stock.bin')
+    check('BIN dibuka dari disk', (await body()).includes('demo-stock.bin'))
+    await upload('Buka XDF', '.smoke/rusak.xdf')
+    check('XDF rusak ditolak dengan pesan', /Error: Gagal membuka rusak\.xdf/.test(await body()))
+    check('project tetap utuh setelah XDF gagal', !!(await cell(0, 0)))
+    await page.click('[data-cell="0,0"]')
+    await page.keyboard.type('2')
+    await page.keyboard.press('Enter')
+    await click('Ekspor BIN')
+    for (let i = 0; i < 40 && !existsSync(out); i++) await wait(100)
+    await wait(200)
+    const a = readFileSync('public/samples/demo-stock.bin')
+    const b = readFileSync(out)
+    const diff = [...a.keys()].filter(i => a[i] !== b[i])
+    // Hanya dua byte sel dan dua byte checksum yang boleh berubah.
+    check('ekspor hanya mengubah sel dan checksum', a.length === b.length && b.readUInt16BE(0x1100) === 500
+      && diff.length > 1 && diff.every(i => [0x1100, 0x1101, 0x7ffe, 0x7fff].includes(i)), diff.join(' '))
+    let sum = 0
+    for (let i = 0; i < 0x7ffe; i += 2) sum = (sum + b.readUInt16BE(i)) & 0xffff
+    check('checksum hasil ekspor benar', sum === b.readUInt16BE(0x7ffe))
+  },
+}
+
+await Promise.all(Object.entries(scenarios).map(async ([name, run]) => {
+  try { await run(await open(name)) } catch (e) { check(`skenario ${name}`, false, e.message) }
+}))
+check('tidak ada error di konsol', errors.length === 0, errors.join('\n'))
+await browser.close()
+await server.close()
+process.exit(failed ? 1 : 0)
