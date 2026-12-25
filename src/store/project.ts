@@ -20,6 +20,8 @@ export interface ProjectState {
   /** Referensi berasal dari sample project, bukan file pengguna. */
   refIsSample: boolean
   def: XdfDefinition | null
+  /** Isi file XDF; `def` berisi fungsi sehingga tidak bisa disimpan di sesi. */
+  xdfText: string
   xdfName: string
   isSample: boolean
   checksums: ChecksumDef[]
@@ -41,6 +43,10 @@ export interface ProjectState {
   loadRef: (bytes: Uint8Array, name: string) => void
   loadXdf: (xml: string, name: string) => void
   loadProject: (p: { bin: Uint8Array; binName: string; ref: Uint8Array; refName: string; xml: string; xdfName: string }) => void
+  /** Lanjutkan sesi tersimpan. false jika XDF-nya tidak terbaca; BIN tetap dipulihkan. */
+  restore: (s: Session) => boolean
+  /** Kosongkan project dan pengaturannya. */
+  reset: () => void
   swapRef: () => void
   select: (id: string, rect?: Rect) => void
   setRect: (rect: Rect) => void
@@ -56,6 +62,12 @@ export interface ProjectState {
   markSaved: () => void
 }
 
+/** Bagian project yang bertahan setelah halaman dimuat ulang. Riwayat undo tidak termasuk. */
+export const SESSION_KEYS = [
+  'bin', 'binName', 'savedBin', 'ref', 'refName', 'refIsSample', 'xdfText', 'xdfName', 'isSample', 'checksums', 'autoChecksum', 'selectedId',
+] as const satisfies (keyof ProjectState)[]
+export type Session = Pick<ProjectState, (typeof SESSION_KEYS)[number]>
+
 const ORIGIN: Rect = { r0: 0, c0: 0, r1: 0, c1: 0 }
 const MAX_HISTORY = 200
 let toastKey = 0
@@ -63,19 +75,23 @@ let toastKey = 0
 const fileState = (bin: Uint8Array, name: string) => ({
   bin, binName: name, savedBin: bin, undoStack: [], redoStack: [], hexCursor: 0,
 })
-const xdfState = (def: XdfDefinition, name: string) => ({
-  def, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
+const xdfState = (def: XdfDefinition, xdfText: string, name: string) => ({
+  def, xdfText, xdfName: name, checksums: def.checksums, selectedId: def.items[0]?.id ?? null, rect: ORIGIN,
   selectionFrom: 'editor' as const,
 })
 
 /** XDF dan checksum sample tidak boleh menempel pada BIN pengguna: koreksi otomatis akan menimpa byte yang salah. */
-const withoutSample = { def: null, xdfName: '', checksums: [], selectedId: null, rect: ORIGIN, isSample: false, refIsSample: false }
+const withoutSample = { def: null, xdfText: '', xdfName: '', checksums: [], selectedId: null, rect: ORIGIN, isSample: false, refIsSample: false }
 const SAMPLE_REMOVED = 'XDF dan checksum sample dilepas. Buka XDF yang cocok dengan BIN ini.'
 
-export const useProject = create<ProjectState>()((set, get) => ({
-  bin: null, binName: '', savedBin: null, ref: null, refName: '', refIsSample: false, def: null, xdfName: '', isSample: false,
+const EMPTY = {
+  bin: null, binName: '', savedBin: null, ref: null, refName: '', refIsSample: false, def: null, xdfText: '', xdfName: '', isSample: false,
   checksums: [], autoChecksum: true, selectedId: null, rect: ORIGIN, hexCursor: 0, selectionFrom: 'editor',
   undoStack: [], redoStack: [], tab: 'editor', toast: null,
+} satisfies Partial<ProjectState>
+
+export const useProject = create<ProjectState>()((set, get) => ({
+  ...EMPTY,
 
   setTab: tab => set({ tab }),
   notify: (kind, text) => set({ toast: { kind, text, key: ++toastKey } }),
@@ -99,14 +115,28 @@ export const useProject = create<ProjectState>()((set, get) => ({
   },
   loadXdf: (xml, name) => {
     const def = parseXdf(xml)
-    set({ ...xdfState(def, name), isSample: false })
+    set({ ...xdfState(def, xml, name), isSample: false })
     if (def.warnings.length) get().notify('warn', `${def.warnings.length} peringatan XDF: ${def.warnings[0]}`)
     warnMisfit(get)
   },
   loadProject: p => {
     const def = parseXdf(p.xml)
-    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xdfName), ref: p.ref, refName: p.refName, isSample: true, refIsSample: true })
+    set({ ...fileState(p.bin, p.binName), ...xdfState(def, p.xml, p.xdfName), ref: p.ref, refName: p.refName, isSample: true, refIsSample: true })
   },
+  restore: s => {
+    if (s.bin && !(s.bin instanceof Uint8Array)) throw new Error('data sesi rusak')
+    let def: XdfDefinition | null = null
+    let problem = ''
+    try { if (s.xdfText) def = parseXdf(s.xdfText) } catch (e) { problem = (e as Error).message }
+    const known = def?.items.some(i => i.id === s.selectedId)
+    set({
+      ...EMPTY, ...Object.fromEntries(SESSION_KEYS.map(k => [k, s[k] ?? EMPTY[k]])),
+      def, selectedId: known ? s.selectedId : def?.items[0]?.id ?? null,
+    })
+    if (problem) get().notify('warn', `XDF dari sesi terakhir tidak bisa dibaca: ${problem}`)
+    return !problem
+  },
+  reset: () => set(EMPTY),
   swapRef: () => {
     const { bin, ref, binName, refName, isSample, refIsSample, notify } = get()
     if (!bin || !ref) return

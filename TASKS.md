@@ -42,3 +42,8 @@ Setiap fase selesai jika `npm run test` dan `npm run build` lulus, lalu di-commi
 - [x] `diffItems` inkremental
 - [x] Map smoothing
 - [x] Retry timeout ELM327
+
+## Fase 7: Sesi, struktur grid, dan grafik 3D (#5)
+- [x] Simpan sesi otomatis ke IndexedDB dan reset sesi
+- [x] Pecah `MapGrid` (seleksi, clipboard, editor sel) dan `useMapActions`
+- [x] Seleksi Surface 3D tanpa `plotly.react`, dengan jeda antarpembaruan

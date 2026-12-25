@@ -7,13 +7,15 @@ async function get(name: string): Promise<Response> {
   return res
 }
 
-export async function loadSampleProject() {
+/** `when` diperiksa setelah unduhan selesai, sebelum project diganti. */
+export async function loadSampleProject(when = () => true) {
   try {
     const [tuned, stock, xml] = await Promise.all([
       get('demo-tuned.bin').then(r => r.arrayBuffer()),
       get('demo-stock.bin').then(r => r.arrayBuffer()),
       get('demo.xdf').then(r => r.text()),
     ])
+    if (!when()) return
     useProject.getState().loadProject({
       bin: new Uint8Array(tuned), binName: 'demo-tuned.bin',
       ref: new Uint8Array(stock), refName: 'demo-stock.bin',

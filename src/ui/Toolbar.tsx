@@ -2,8 +2,10 @@ import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { verifyChecksum } from '../core/checksum.ts'
 import { isDirty, useProject } from '../store/project.ts'
+import { useSession } from '../store/session.ts'
 import { confirmDiscard, exportBin, openWith, readBytes } from './files.ts'
 import { loadSampleProject } from './sample.ts'
+import { resetSession } from './session.ts'
 
 function ChecksumBadge() {
   const bin = useProject(s => s.bin)
@@ -22,6 +24,13 @@ function ChecksumBadge() {
   return <button className={`btn ${state.cls}`} onClick={() => setTab('checksum')}>{state.text}</button>
 }
 
+const SESSION = { idle: '', pending: 'Menyimpan sesi…', saved: 'Sesi tersimpan', error: 'Sesi tidak tersimpan' }
+
+function SessionStatus() {
+  const status = useSession(s => s.status)
+  return <span role="status" data-testid="session-status" className={`text-xs ${status === 'error' ? 'text-warn' : 'text-dim'}`}>{SESSION[status]}</span>
+}
+
 export function Toolbar() {
   const s = useProject(useShallow(p => ({
     bin: p.bin, savedBin: p.savedBin, binName: p.binName, xdfName: p.xdfName, undoStack: p.undoStack, redoStack: p.redoStack,
@@ -37,6 +46,7 @@ export function Toolbar() {
       })}>Buka BIN</button>
       <button className="btn" onClick={() => openWith('.xdf,.xml', async f => s.loadXdf(await f.text(), f.name))}>Buka XDF</button>
       <button className="btn" onClick={() => confirmDiscard() && loadSampleProject()}>Muat sample</button>
+      <button className="btn" title="Hapus sesi tersimpan dan mulai ulang dari sample" onClick={() => void resetSession()}>Reset sesi</button>
       <button className="btn" disabled={!s.bin} onClick={exportBin}>Ekspor BIN</button>
       <span className="mx-1 h-5 border-l border-line" />
       <button className="btn" disabled={!s.undoStack.length} title={s.undoStack.at(-1)?.label} onClick={s.undo}>Undo</button>
@@ -46,6 +56,7 @@ export function Toolbar() {
           {s.binName || 'Belum ada BIN'}{dirty && <span className="text-accent"> (diubah)</span>}
           {s.xdfName && ` · ${s.xdfName}`}
         </span>
+        <SessionStatus />
         <ChecksumBadge />
       </div>
     </header>
